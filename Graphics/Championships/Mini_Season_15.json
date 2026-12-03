@@ -9,11 +9,11 @@
     "name": "Mini Challenge",
     "short_name": "RCV",
     "season": "Season 15",
-    "round": "Round 4",
-    "event_name": "Sebring ",
+    "round": "Round 6",
+    "event_name": "Oulton Park",
     "logo": "Graphics/Logos/RCVWhite.png",
     "logo_tint_white": false,
-    "event_flag": "Graphics/Flags/USA.png"
+    "event_flag": "Graphics/Flags/GB.png"
   },
   "theme": {
     "accent": "#E10600",
@@ -241,14 +241,14 @@
       "short": "DEGEN",
       "number": "28",
       "country": "NLD",
-      "team": "Mini",
+      "team": "F1 Podcast",
       "make": "MINI",
       "color": "#008000",
-      "car_image": "",
+      "car_image": "D:/SteamLibrary/steamapps/common/Automobilista 2/Vehicles/Textures/CustomLiveries/Overrides/mini_cooper/rcv_degen_64/preview.dds",
       "logo": "Graphics/Logos/mini.png"
     },
     "[RCV]muzzer82": {
-      "display": "Liam Murray",
+      "display": "Muzzer",
       "short": "MURRAY",
       "number": "5",
       "country": "GBR",
@@ -303,8 +303,8 @@
       "logo": "Graphics/Logos/ThistleRacing.png"
     },
     "[RCV]RayFin": {
-      "display": "Ray Finlayson",
-      "short": "FINLAYSON",
+      "display": "RayFin",
+      "short": "RAYFIN",
       "number": "55",
       "country": "GBR",
       "team": "Canadian Eagle",
@@ -386,6 +386,28 @@
       "make": "",
       "color": "",
       "car_image": ""
+    },
+    "phace": {
+      "display": "phace",
+      "short": "PHACE",
+      "number": "22",
+      "country": "COD",
+      "team": "DMax",
+      "make": "Mini",
+      "color": "#ffff00",
+      "car_image": "D:/SteamLibrary/steamapps/common/Automobilista 2/Vehicles/Textures/CustomLiveries/Overrides/mini_cooper/rcv_phace_61/preview.dds",
+      "logo": "Graphics/Logos/DMax.png"
+    },
+    "SSRacing_UK": {
+      "display": "SSRacing_UK",
+      "short": "SSRACING_UK",
+      "number": "404",
+      "country": "GBR",
+      "team": "Mini",
+      "make": "Mini",
+      "color": "#dcac05",
+      "car_image": "",
+      "logo": "Graphics/Logos/mini.png"
     }
   },
   "sponsors": {

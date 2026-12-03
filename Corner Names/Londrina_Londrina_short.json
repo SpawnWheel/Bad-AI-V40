@@ -1,0 +1,52 @@
+{
+  "track_location": "Londrina",
+  "track_variation": "Londrina_short",
+  "track_length": 3056.2,
+  "corners": [
+    {
+      "name": "Curv\u00e3o",
+      "start": 2049.5,
+      "end": 2289.5
+    },
+    {
+      "name": "Boxes",
+      "start": 2435.2,
+      "end": 2555.2
+    },
+    {
+      "name": "Vit\u00f3ria",
+      "start": 2624.1,
+      "end": 2744.1
+    },
+    {
+      "name": "The main straight",
+      "start": 2794.6,
+      "end": 2939.6
+    },
+    {
+      "name": "The Main Straight",
+      "start": 102.7,
+      "end": 332.7
+    },
+    {
+      "name": "Est\u00e1dio Chicane",
+      "start": 552.6,
+      "end": 672.6
+    },
+    {
+      "name": "Turn 3",
+      "start": 797.0,
+      "end": 917.0
+    },
+    {
+      "name": "The Esses",
+      "start": 1087.3,
+      "end": 1307.3
+    },
+    {
+      "name": "The Back Straight",
+      "start": 1345.1,
+      "end": 1875.1
+    }
+  ]
+}

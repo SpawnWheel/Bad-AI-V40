@@ -10,10 +10,10 @@
     "short_name": "RCV",
     "season": "Season 15",
     "round": "Round 7",
-    "event_name": "Oulton Park",
+    "event_name": "Londrina",
     "logo": "Graphics/Logos/RCVWhite.png",
     "logo_tint_white": false,
-    "event_flag": "Graphics/Flags/GBR.png"
+    "event_flag": "Graphics/Flags/BRA.png"
   },
   "theme": {
     "accent": "#E10600",
@@ -252,7 +252,7 @@
       "short": "MURRAY",
       "number": "137",
       "country": "GBR",
-      "team": "Rick and Morty",
+      "team": "Murray Mints",
       "make": "Caterham",
       "color": "#215cc0",
       "car_image": "D:/SteamLibrary/steamapps/common/Automobilista 2/Vehicles/Textures/CustomLiveries/Overrides/caterham_academy/rcv_muzzer_62/preview.dds",
@@ -328,7 +328,7 @@
       "short": "GOOGLEBEAR",
       "number": "4",
       "country": "GBR",
-      "team": "Private",
+      "team": "Google",
       "make": "Caterham",
       "color": "#16d50d",
       "car_image": "D:/SteamLibrary/steamapps/common/Automobilista 2/Vehicles/Textures/CustomLiveries/Overrides/caterham_academy/rcv_googlebear_56/preview.dds",
