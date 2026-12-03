@@ -166,10 +166,94 @@ class TestPacePlan(unittest.TestCase):
         self.assertEqual(plan.mode, "HOLD_ATTACK")
 
     def test_push_to_catch_when_not_closing_fast_enough(self):
-        r = self.radar_with([(3.0, 9.0), (3.0, 9.0), (3.0, 9.0)])
-        plan = r.update_pace_plan(self.LAPS, laps_to_go=6)
+        r = self.radar_with([(2.0, 9.0), (2.0, 9.0), (2.0, 9.0)])
+        plan = r.update_pace_plan(self.LAPS, laps_to_go=8)
         self.assertEqual(plan.mode, "PUSH_ATTACK")
         self.assertLess(plan.target_lap, 90.5)
+        self.assertIn("find 0.2s a lap more", plan.text)      # the real extra pace, not "need 0.0s/lap"
+        self.assertIn("best 1:30.400", plan.text)
+
+    def test_chase_needing_a_lap_quicker_than_his_best_is_not_on(self):
+        # 3 s in 5 laps = 0.5 s a lap: a 1:30.0 when his best is a 1:30.4
+        r = self.radar_with([(3.0, 9.0), (3.0, 9.0), (3.0, 9.0)])
+        plan = r.update_pace_plan(self.LAPS, laps_to_go=6)
+        self.assertEqual(plan.mode, "MANAGE")
+
+    def quicker_car_behind(self, gaps, their_laps=(89.6, 89.7)):
+        r = self.radar_with(gaps)
+        r.set_my_pace(reference_pace(self.LAPS), self.LAPS)
+        r._field_laps["Behind Driver"] = list(their_laps)
+        return r
+
+    def test_defend_target_he_cant_do_gives_no_lap_time(self):
+        # 0.8 s a lap quicker on clean laps: holding him needs a lap well under his best
+        r = self.quicker_car_behind([(9.0, 2.0), (9.0, 1.7), (9.0, 1.4)])
+        plan = r.update_pace_plan(self.LAPS, laps_to_go=10)
+        self.assertEqual(plan.mode, "DEFEND")
+        self.assertIsNone(plan.target_lap)
+        self.assertIn("NO TARGET LAP", plan.text)
+        # one number everywhere: the threat call and the plan both say 0.8, not the 0.3 road trend
+        reasons = r.candidates(12, laps_to_go=10)
+        threat = next(x for x in reasons if x.key == "threat:Behind Driver")
+        self.assertIn("closing 0.8s/lap", threat.text)
+        self.assertIn("NO TARGET LAP", threat.text)
+        self.assertNotIn("0.3s/lap", threat.text)
+
+    def test_car_on_the_gearbox_is_racecraft_not_a_lap_time(self):
+        r = self.radar_with([(9.0, 1.6), (9.0, 1.2), (9.0, 0.8)])
+        plan = r.update_pace_plan(self.LAPS, laps_to_go=10)
+        self.assertEqual(plan.mode, "DEFEND")
+        self.assertIsNone(plan.target_lap)
+        self.assertIn("DEFEND ON TRACK", plan.text)
+
+    def test_quicker_car_that_runs_out_of_laps_needs_no_push(self):
+        r = self.radar_with([(9.0, 2.4), (9.0, 2.2), (9.0, 2.0)])
+        plan = r.update_pace_plan(self.LAPS, laps_to_go=3)
+        self.assertEqual(plan.mode, "DEFEND")
+        self.assertIn("NO PUSH NEEDED", plan.text)
+
+    def test_no_target_laps_while_the_rain_changes(self):
+        r = self.radar_with([(9.0, 2.0), (9.0, 1.7), (9.0, 1.4)])
+        plan = r.update_pace_plan(self.LAPS, laps_to_go=10, conditions_changing=True)
+        self.assertIsNone(plan.target_lap)
+        self.assertIn("rain", plan.text)
+        r = self.radar_with([(12.0, 8.0), (12.5, 8.5), (13.0, 9.0)])
+        plan = r.update_pace_plan(self.LAPS, laps_to_go=10, conditions_changing=True)
+        self.assertEqual(plan.mode, "MANAGE")
+        self.assertNotIn("1:30", plan.text)
+
+    def test_target_says_what_it_buys(self):
+        r = self.radar_with([(9.0, 2.0), (9.0, 1.7), (9.0, 1.4)])
+        plan = r.update_pace_plan(self.LAPS, laps_to_go=10)
+        self.assertIn("holds the gap at 1.4s", plan.text)
+        self.assertIn("with you in ~3 laps", plan.text)
+
+    def test_plan_about_a_car_that_is_no_longer_there_is_dropped(self):
+        r = self.radar_with([(9.0, 2.0), (9.0, 1.7), (9.0, 1.4)])
+        r.update_pace_plan(self.LAPS, laps_to_go=10)
+        self.assertIn("PACE PLAN", r.brief(snap(5, 9.0, 1.4)))
+        self.assertNotIn("PACE PLAN", r.brief(snap(5, 9.0, 1.4, names=("Ahead Driver", "Someone Else"))))
+        r.clear_pace()
+        self.assertNotIn("PACE PLAN", r.brief(snap(5, 9.0, 1.4)))
+
+    def test_target_already_given_is_not_repeated(self):
+        r = self.radar_with([(9.0, 2.0), (9.0, 1.7), (9.0, 1.4)])
+        r.update_pace_plan(self.LAPS, laps_to_go=10)
+        reasons = r.candidates(12, laps_to_go=10)
+        self.assertIn("1:30.200", reasons[0].text)
+        r.mark_announced([x.key for x in reasons], 12)
+        r.update_pace_plan(self.LAPS + [90.2], laps_to_go=9)     # same fight, same target, last lap on it
+        self.assertIn("already given", r.brief(snap(5, 9.0, 1.4)))
+        self.assertIn("don't repeat the number", r._pace_ride_along())
+
+    def test_rain_trend_marks_conditions_changing(self):
+        from race.state import RaceStateManager
+        mgr = SimpleNamespace(_rain_by_lap=[(1, 0.4), (2, 0.4), (3, 0.4)], RAIN_CHANGE=RaceStateManager.RAIN_CHANGE)
+        changing = lambda now: RaceStateManager._conditions_changing(mgr, SimpleNamespace(rain_density=now))
+        self.assertFalse(changing(0.42))
+        self.assertTrue(changing(0.6))
+        mgr._rain_by_lap = [(1, 0.0), (2, 0.0), (3, 0.0)]
+        self.assertFalse(changing(0.0))
 
     def test_manage_when_gaps_are_safe(self):
         r = self.radar_with([(12.0, 8.0), (12.5, 8.5), (13.0, 9.0)])

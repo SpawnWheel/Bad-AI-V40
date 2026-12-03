@@ -7,7 +7,7 @@ import dataclasses
 import re
 import math
 import time
-from typing import Optional, List, Callable, Dict, Any
+from typing import Optional, List, Callable, Dict, Any, Tuple
 
 from telemetry.shared_memory import (
     GameState,
@@ -138,6 +138,7 @@ class RaceStateManager:
         self.lap_times: List[float] = []
         self.rain_was_active = False
         self._last_rain_density = 0.0
+        self._rain_by_lap: List[Tuple[int, float]] = []   # (completed lap, rain density at the line)
         self._session_needs_reset = True
         self._lap_backstep_since: Optional[float] = None   # when the sim's lap number went backwards
         self._lap_backsteps = 0
@@ -236,6 +237,7 @@ class RaceStateManager:
         self.in_pit = False
         self.rain_was_active = False
         self._last_rain_density = 0.0
+        self._rain_by_lap = []
         self._lap_backstep_since = None
         self._lap_backsteps = 0
 
@@ -1218,6 +1220,30 @@ class RaceStateManager:
             self.fuel_tracker.rebase(lap, snapshot.fuel_liters)
             self._lap_backstep_since = None
 
+    # ------------------------------------------------------------------ pace-plan inputs
+    def _clean_race_laps(self) -> List[float]:
+        """Our race laps without the standing-start lap and pit laps."""
+        return [t for n, t in enumerate(self.lap_times, start=1) if n > 1 and n not in self.pit_laps]
+
+    RAIN_CHANGE = 0.10        # rain density moving this much over the last few laps = grip is changing
+
+    def _note_rain(self, completed: int, snapshot: TelemetrySnapshot):
+        density = float(getattr(snapshot, "rain_density", 0.0) or 0.0)
+        if self._rain_by_lap and self._rain_by_lap[-1][0] >= completed:
+            return
+        self._rain_by_lap.append((completed, density))
+        del self._rain_by_lap[:-4]
+
+    def _conditions_changing(self, snapshot: TelemetrySnapshot) -> bool:
+        """
+        Rain coming, going or getting heavier over the laps the reference pace is built from: those lap times
+        say nothing about the next one, so the pace plan gives no target lap (Londrina, Dec 2026: targets
+        under his best lap while the rain went from 40% to 60%).
+        """
+        now = float(getattr(snapshot, "rain_density", 0.0) or 0.0)
+        seen = [d for _, d in self._rain_by_lap[-3:]] + [now]
+        return max(seen) - min(seen) >= self.RAIN_CHANGE
+
     # ------------------------------------------------------------------ lap-end pit-wall update & rival stops
     def _lap_end_pit_wall_check(self, snapshot: TelemetrySnapshot, completed: int, dirty: bool):
         """
@@ -1227,8 +1253,9 @@ class RaceStateManager:
         a long quiet spell.
         """
         pace = self.representative_pace(snapshot)
-        clean_laps = [t for n, t in enumerate(self.lap_times, start=1) if n > 1 and n not in self.pit_laps]
+        clean_laps = self._clean_race_laps()
         self.radar.set_my_pace(reference_pace(self.lap_times), clean_laps)
+        self._note_rain(completed, snapshot)
         self.radar.sample(completed, snapshot, pace, dirty=dirty, sector_ended=max(1, snapshot.num_sectors or 3))
         self.radar.note_laps(snapshot.participants)
         self.radar.sample_field(float(completed), self._cars_behind(snapshot), dirty=dirty)
@@ -1239,6 +1266,7 @@ class RaceStateManager:
         rd = self.get_race_distance(snapshot)
         laps_to_go = rd.laps_incl_current if (rd is not None and rd.mode != "NONE") else None
         if laps_to_go is not None and laps_to_go <= 1:
+            self.radar.clear_pace()   # final lap: no target laps, and no stale plan in the context
             return  # final lap: the final-lap call covers it
         try:
             fuel = self._analyze_fuel(snapshot)
@@ -1248,10 +1276,11 @@ class RaceStateManager:
         # What the pit wall wants from the driver now: push / hold / manage / save fuel, with a target lap
         try:
             self.radar.update_pace_plan(
-                self.lap_times, laps_to_go,
+                clean_laps, laps_to_go,
                 fuel_avg_burn=fuel.avg_per_lap if fuel else 0.0,
                 fuel_target_burn=fuel.target_consumption if fuel else None,
                 needs_pit_stop=bool(fuel and fuel.needs_pit_stop),
+                conditions_changing=self._conditions_changing(snapshot),
             )
         except Exception as e:
             logger.debug(f"pace plan failed: {e}")
@@ -1360,11 +1389,13 @@ class RaceStateManager:
             return
         try:
             fuel = self._analyze_fuel(snapshot)
-            self.radar.update_pace_plan(self.lap_times, laps_to_go,
+            self.radar.update_pace_plan(self._clean_race_laps(), laps_to_go,
                                         fuel_avg_burn=fuel.avg_per_lap, fuel_target_burn=fuel.target_consumption,
-                                        needs_pit_stop=bool(fuel.needs_pit_stop))
-            if self.radar.pace.mode.startswith("PUSH"):
-                reasons[0].text += f" | {self.radar.pace.text}"
+                                        needs_pit_stop=bool(fuel.needs_pit_stop),
+                                        conditions_changing=self._conditions_changing(snapshot))
+            pace = self.radar.pace
+            if pace.is_fight and reasons[0].key.split(":", 1)[-1] == pace.subject:
+                reasons[0].text += f" | {pace.text}"
         except Exception as e:
             logger.debug(f"mid-lap pace plan failed: {e}")
         texts = [r.text for r in reasons]
