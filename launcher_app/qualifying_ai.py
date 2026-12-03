@@ -111,3 +111,52 @@ def read_screenshot(image, aliases, api_key, model):
     text = "\n".join(lines)
     rows, unmatched = racefiles.parse_pasted_qualifying(text, aliases)
     return rows, unmatched, text, countries
+
+
+FLAGS_PROMPT = """These {count} image(s) show the drivers of a sim race with a small country flag next to each name \
+(a game screen, a league website, a spreadsheet or a chat post). The list may be split over several images, and \
+the same driver may appear in more than one.
+
+For every driver you can see a flag for, give that country as one of these codes: {flags}. Use the code for the flag \
+you actually see (England, Scotland and Wales have their own: ENG, SCO, WAL). Skip a driver with no flag or one you \
+can't make out; never guess it from the name.
+
+These are the drivers in the race, as the game logged them. For each driver in the images, put the matching name from \
+this list in "driver", exactly as written here, when you are sure it is them (the image may show a display name, a \
+nickname, an initial and surname or the name without its team tag); otherwise leave "driver" empty:
+{roster}
+
+Reply with JSON only:
+{{"drivers": [{{"name_in_image": "...", "driver": "...", "country": "GBR"}}]}}"""
+
+
+def read_flags(images, aliases, api_key, model):
+    """{log name: country code} from the flags next to the names in one or more PIL images (a driver list split
+    over several screenshots). Only drivers the AI matched to the roster with a flag it could see. Raises on an
+    API error or an answer that isn't JSON."""
+    from google import genai
+    from google.genai import types
+
+    client = genai.Client(api_key=api_key)
+    thinking = None
+    if not model.lower().startswith(("gemini-1", "gemini-2")):
+        thinking = types.ThinkingConfig(thinking_level="LOW")
+    parts = [types.Part.from_bytes(data=image_bytes(im), mime_type="image/png") for im in images]
+    parts.append(FLAGS_PROMPT.format(count=len(images), roster=roster_text(aliases),
+                                     flags=", ".join(flag_list())))
+    resp = client.models.generate_content(
+        model=model, contents=parts,
+        config=types.GenerateContentConfig(max_output_tokens=8192, thinking_config=thinking,
+                                           response_mime_type="application/json"))
+    data = json.loads(resp.text or "{}")
+    found = data.get("drivers", []) if isinstance(data, dict) else data
+    flags = set(flag_files())
+    countries = {}
+    for r in found if isinstance(found, list) else []:
+        if not isinstance(r, dict):
+            continue
+        name = (r.get("driver") or "").strip()
+        code = (r.get("country") or "").strip().upper()
+        if name in aliases and code in flags:
+            countries[name] = code
+    return countries
