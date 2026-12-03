@@ -257,6 +257,22 @@ def log_green_flag(log_path):
     return None
 
 
+def logged_from_replay(log_path):
+    """True when the AMS2 logger recorded this race log from a replay, False when it recorded a live race, None
+    when it can't tell (no record of it beside the log). A log recorded from a replay is timed on the replay's own
+    race clock, which is 0 at the green flag, whenever the logger noticed the start."""
+    path = os.path.join(os.path.dirname(log_path or ""), DEBUG_DIR, "recorder_signals.txt")
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            for line in f:
+                m = re.search(r" game=(.+?) session=", line)
+                if m:
+                    return "Replay" in m.group(1)
+    except (OSError, TypeError):
+        pass
+    return None
+
+
 def green_flag_time(folder):
     """Video time of the green flag in the latest event list (reviewed or later), or None."""
     for key in ("events_timed", "events_spiced", "events_reviewed", "events"):

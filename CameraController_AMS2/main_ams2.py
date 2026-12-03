@@ -28,11 +28,13 @@ import wave
 import struct
 import math
 
-# AMS2 replays play from a few seconds before the start; the lights almost always go green 6 s in. Used until
-# the replay's own clock can be read.
+# AMS2 replays play from a few seconds before the start (the replay lead-in); the lights almost always go green
+# 6 s in. Used only until the replay's race clock (mCurrentTime, 0 at the green flag) can be read.
 DEFAULT_SIM_GF = "00:00:06"
 REPLAY_GAME_STATES = (6, 7) # mGameState: replay in the session, replay from the main menu
 RACE_STATE_RACING = 2
+CLOCK_DRIFT = 0.1 # Seconds the sequence clock may stray from the replay's race clock before it is corrected
+CLOCK_JUMP = 1.0 # A bigger move than this is the replay being paused, scrubbed or sped up: logged, video re-marked
 
 
 def hms(seconds):
@@ -128,6 +130,7 @@ class AMS2CameraController:
                 "hold_time": 0.05,
                 "step_gap": 0.05,
                 "max_participants": 32,
+                "auto_sync_replay": True, # Correct the offset from the AMS2 replay clock once past the green
                 "gemini_model": camera_gemini.DEFAULT_MODEL,
                 "gemini_thinking_level": camera_gemini.DEFAULT_THINKING,
                 "api_key": ""
@@ -196,7 +199,12 @@ class AMS2CameraController:
         sf2 = ttk.Frame(sync_f); sf2.pack(fill=tk.X, pady=2)
         ttk.Label(sf2, text="Sim Green Flag:").pack(side=tk.LEFT, padx=2)
         ttk.Entry(sf2, textvariable=self.sim_gf_time, width=10).pack(side=tk.RIGHT, padx=2)
-        
+
+        # Off: the offset stays as the two boxes set it, and the replay clock is never read
+        self.auto_sync = tk.BooleanVar(value=self.data["settings"]["auto_sync_replay"])
+        ttk.Checkbutton(sync_f, text="Auto-sync to the AMS2 replay clock", variable=self.auto_sync,
+                        command=self._auto_sync_toggled).pack(anchor="w", padx=2, pady=2)
+
         # Time Offset follows the two boxes: no button to press
         self._sync_job = None
         self._clock_writing = False # Set while the director itself writes Sim Green Flag
@@ -312,7 +320,8 @@ class AMS2CameraController:
                     self.sequence_data = data["sequence"]
                     self.play_btn.config(state="normal")
                     self.status_msg.set(f"Loaded: {os.path.basename(path)}")
-                    if self.sequence_data and racefiles.log_green_flag(self.preloaded_input_file) is None:
+                    if (self.sequence_data and racefiles.log_green_flag(self.preloaded_input_file) is None
+                            and not racefiles.logged_from_replay(self.preloaded_input_file)):
                         self.log_gf_time.set(self.sequence_data[0]["timecode"]) # No green flag in the log: the first shot
                 else:
                     messagebox.showerror("Error", "Invalid sequence file format.")
@@ -338,6 +347,15 @@ class AMS2CameraController:
         """Fills in Log Green Flag from the green flag line in the race log and applies the sync with the
         assumed Sim Green Flag, so Play Sequence needs no sync steps."""
         seconds = racefiles.log_green_flag(self.preloaded_input_file)
+        if racefiles.logged_from_replay(self.preloaded_input_file):
+            # The log is on the replay's race clock, which is 0 at the green flag, even if the logger noticed late
+            self.log_gf_time.set(hms(0))
+            if seconds:
+                self.log_message(f"The race log's green flag line is at {hms(seconds)}, but the log was recorded "
+                                 "from a replay, so it runs on the race clock: green flag 00:00:00")
+            else:
+                self.log_message("Log green flag at 00:00:00 (the log runs on the replay's race clock)")
+            return
         if seconds is None:
             return
         self.log_gf_time.set(hms(seconds))
@@ -538,6 +556,12 @@ class AMS2CameraController:
         if messagebox.askyesno("Success", f"Sequence saved to {filename}\nLoad it now?"):
             self._load_sequence_from_path(filename)
 
+    def _auto_sync_toggled(self):
+        self.data["settings"]["auto_sync_replay"] = self.auto_sync.get()
+        self.save_config()
+        self.log_message("Auto-sync to the replay clock " + ("on" if self.auto_sync.get() else
+                         "off: the offset follows the Sim Green Flag box only"))
+
     def _green_flag_changed(self, *_):
         """A green flag box changed: re-sync once typing pauses."""
         if self._clock_writing:
@@ -610,24 +634,33 @@ class AMS2CameraController:
             return clock
         return None
 
-    def _sync_to_replay_clock(self):
-        """Once the replay is past the green flag, sets the offset from the replay's own clock, so the
-        assumed Sim Green Flag no longer matters. Runs once per playback."""
-        log_gf = racefiles.parse_clock(self.log_gf_time.get())
-        if log_gf is None:
-            return
+    def _follow_replay_clock(self):
+        """Keeps the sequence on the AMS2 replay's own race clock for the whole playback, so the assumed Sim
+        Green Flag only matters until the lights go out, and pauses, scrubbing or fast-forward in the replay
+        are followed too. Log time = Log Green Flag + race clock (00:00:00 + race clock for a log recorded
+        from a replay). Waits while auto-sync is off."""
+        synced = False
         while self.is_playing_sequence:
-            clock = None if self.is_paused else self._replay_clock()
-            if clock is not None:
+            clock = None if self.is_paused or not self.auto_sync.get() else self._replay_clock()
+            log_gf = racefiles.parse_clock(self.log_gf_time.get())
+            if clock is not None and log_gf is not None:
                 elapsed = (datetime.now() - self.playback_start_time).total_seconds()
-                self.time_offset.set(round(log_gf + clock - elapsed, 2))
-                self._clock_writing = True # Shows what was measured, without re-syncing from the rounded box
-                self.sim_gf_time.set(hms(round(elapsed - clock)))
-                self._clock_writing = False
-                self.log_message(f"Synced to the AMS2 replay clock: green flag {self.sim_gf_time.get()} in, "
-                                 f"offset {self.time_offset.get()}s")
-                self.recorder.mark(self._log_now)
-                return
+                offset = log_gf + clock - elapsed
+                drift = offset - self.time_offset.get()
+                if not synced or abs(drift) >= CLOCK_DRIFT:
+                    self.time_offset.set(round(offset, 2))
+                if not synced:
+                    self._clock_writing = True # Shows what was measured, without re-syncing from the rounded box
+                    self.sim_gf_time.set(hms(round(elapsed - clock)))
+                    self._clock_writing = False
+                    self.log_message(f"Following the AMS2 race clock: green flag {self.sim_gf_time.get()} into the "
+                                     f"replay, offset {self.time_offset.get()}s")
+                    self.recorder.mark(self._log_now)
+                    synced = True
+                elif abs(drift) >= CLOCK_JUMP:
+                    self.log_message(f"The replay clock moved {drift:+.1f}s from the sequence clock (replay paused, "
+                                     f"scrubbed or sped up?) - back on the race clock")
+                    self.recorder.mark(self._log_now)
             time.sleep(0.2)
 
     def _run_sequence(self):
@@ -640,7 +673,7 @@ class AMS2CameraController:
         self.recorder.mark(self._log_now)
         self.status_msg.set("Running...")
         self.log_message("Sequence started")
-        threading.Thread(target=self._sync_to_replay_clock, daemon=True).start()
+        threading.Thread(target=self._follow_replay_clock, daemon=True).start()
         
         # Timer update loop
         def update_timer():
