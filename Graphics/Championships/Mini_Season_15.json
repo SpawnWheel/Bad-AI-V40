@@ -105,6 +105,7 @@
     "pit_stops": true,
     "gap_tracker": true,
     "radio": true,
+    "focus": true,
     "chequered": true,
     "results": true,
     "stewards": true,
@@ -450,7 +451,7 @@
       "bio": "Former F1 driver, 2014 World Endurance Champion. Commentator for Sky Sports F1 and WEC."
     }
   },
-  "commentator_photo": "Graphics/Logos/Mike-Joy-Larry-McReynolds-Darrell-Waltrip.jpg",
+  "commentator_photo": "Graphics/Commentators/DavidsonHaven.jfif",
   "commentator_disclaimer": null,
   "championship_preset": "Mini Season 15"
 }
