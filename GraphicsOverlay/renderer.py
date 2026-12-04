@@ -16,6 +16,7 @@ import time
 from PIL import Image
 
 from . import config as gcfg
+from . import focus
 from .drawing import ease_in, ease_out
 from .race_data import FASTEST_LAP_FROM, commentator_names, read_commentary, read_radio_calls
 from .templates import Templates, race_time_label
@@ -215,6 +216,8 @@ class OverlayRenderer:
             items.extend(self._gap_items())
         if auto.get('radio'):
             items.extend(self._radio_items())
+        if auto.get('focus', True):
+            items.extend(self._focus_items())
         if lf is not None and auto.get('chequered'):
             winner = race.winner_finish[1]
             items.append({'id': 'auto_cheq', 'type': 'chequered', 'time': lf + 0.3, 'duration': 9.0,
@@ -248,6 +251,33 @@ class OverlayRenderer:
         return {'id': 'auto_comm_info', 'type': 'commentator_info', 'time': t, 'duration': dur, 'lane': 'side',
                 'auto': True, 'max_shift': COMM_INFO_MAX_SHIFT,
                 'title': info.get('title') or '', 'data': {'names': info.get('names') or [], 'text': text}}
+
+    def _focus_items(self):
+        """Who the camera is on: a lower-third card a moment after each camera cut (from the Camera Director's
+        notes), with the position, name, flag, team, car and a caption of a few words (the graphics step's AI
+        wrote it; else one from the data). Placed in the pop-up slot once the planned pop-ups have theirs (see
+        _schedule); none for a car that had one moments ago."""
+        race = self.race
+        captions = self.plan.get('focus_captions') or []
+        short = lambda n: self.tpl.meta(n)['short'].upper()
+        items, last_shown = [], {}
+        for s in focus.camera_shots(race):
+            name = s['driver']
+            start = s['cut'] + focus.FOCUS_LEAD
+            dur = min(focus.FOCUS_DUR, s['end'] - focus.FOCUS_END_GAP - start)
+            if dur < focus.FOCUS_MIN_DUR or start - last_shown.get(name, -1e9) < focus.FOCUS_REPEAT:
+                continue
+            facts = focus.shot_facts(race, name, start)
+            if not facts['pos']:
+                continue
+            text = focus.caption_for(captions, s)
+            if text is None:
+                text = focus.data_caption(facts, short)
+            items.append({'id': f"auto_focus_{s['id']}", 'type': 'focus', 'time': start, 'duration': dur,
+                          'lane': 'focus', 'auto': True, 'driver': name, 'shot_end': s['end'],
+                          'data': {'pos': facts['pos'], 'text': text}})
+            last_shown[name] = start
+        return items
 
     def _pit_items(self):
         """Pit stops in their own corner by the timing tower: a compact timer for a top-4 car (up as it
@@ -556,6 +586,15 @@ class OverlayRenderer:
         for it in shiftable + sorted(planned, key=lambda x: float(x['time'])):
             if self._place(it, blocking, AUTO_MAX_SHIFT if it.get('auto') else MAX_SHIFT):
                 placed.append(it)
+        # Camera focus cards take the free pop-up slots: a little late is fine while the camera is still on that
+        # car. A planned driver card about the same car during the shot already says who it is.
+        cards = [(float(g['time']), g.get('driver')) for g in placed if g['type'] == 'driver_card']
+        for it in sorted([a for a in auto if a['lane'] == 'focus'], key=lambda x: x['time']):
+            if any(d == it['driver'] and it['time'] - focus.FOCUS_LEAD - 2 <= t < it['shot_end'] for t, d in cards):
+                continue
+            room = it['shot_end'] - focus.FOCUS_END_GAP - it['duration'] - it['time']
+            if self._place(it, blocking, max(0.0, min(focus.FOCUS_MAX_SHIFT, room)), quiet=True):
+                placed.append(it)
         # Team radio and the top centre slot (leader banner, fastest lap) have their own slots, one at a time;
         # the commentators list and the commentator info box share the right-hand side with team radio
         for lanes in (('side', 'radio'), ('top',)):
@@ -639,7 +678,7 @@ class OverlayRenderer:
         return True
 
     @staticmethod
-    def _place(it, blocking, max_shift):
+    def _place(it, blocking, max_shift, quiet=False):
         """Moves it to the first free slot at or after its time; False if that is too far away."""
         t = float(it['time'])
         start = t
@@ -650,7 +689,8 @@ class OverlayRenderer:
                 break
             t = clash[1] + LANE_GAP
         if t - start > max_shift:
-            print(f"  Skipping {it['type']} at {start:.0f}s (no free slot nearby)")
+            if not quiet:
+                print(f"  Skipping {it['type']} at {start:.0f}s (no free slot nearby)")
             return False
         it['time'] = t
         blocking.append((t, t + it['duration']))

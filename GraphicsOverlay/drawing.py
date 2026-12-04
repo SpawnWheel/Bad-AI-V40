@@ -41,6 +41,19 @@ def font(size, style='bold'):
     return ImageFont.load_default()
 
 
+RACE_NUMBER_FONTS = ['C:/Windows/Fonts/impact.ttf']
+
+
+@functools.lru_cache(maxsize=64)
+def race_number_font(size):
+    """Heavy narrow font for car numbers (Impact, which every Windows PC has), else the bold condensed font."""
+    size = max(6, int(round(size)))
+    for path in RACE_NUMBER_FONTS:
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    return font(size, 'bold_cond')
+
+
 def rgba(hex_color, alpha=1.0):
     h = (hex_color or '#000000').lstrip('#')
     if len(h) == 3:

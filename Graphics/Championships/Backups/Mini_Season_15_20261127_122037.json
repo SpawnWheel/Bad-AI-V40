@@ -6,11 +6,11 @@
     1080
   ],
   "championship": {
-    "name": "Caterham Academy",
+    "name": "Mini Challenge",
     "short_name": "RCV",
     "season": "Season 15",
-    "round": "Round 3",
-    "event_name": "Sebring ",
+    "round": "Round 6",
+    "event_name": "Oulton Park",
     "logo": "Graphics/Logos/RCVWhite.png",
     "logo_tint_white": false,
     "event_flag": "Graphics/Flags/USA.png"
@@ -96,6 +96,7 @@
   "auto_graphics": {
     "title_card": true,
     "commentators": true,
+    "commentator_info": true,
     "start_ticker": true,
     "standings_ticker": true,
     "start_movers": true,
@@ -131,9 +132,10 @@
       "number": "1",
       "country": "GBR",
       "team": "Itchy & Scratchy Racing",
-      "make": "Caterham",
+      "make": "Mini",
       "color": "#07f8f8",
-      "car_image": "Graphics/Logos/ItchyScratchy.png"
+      "car_image": "Graphics/CarPreviews/PayneMini.dds",
+      "logo": "Graphics/Logos/ItchyScratchy.png"
     },
     "[RCV]ATIBoy69": {
       "display": "ATI Boy",
@@ -141,29 +143,32 @@
       "number": "420",
       "country": "NLD",
       "team": "Cheech and Chong",
-      "make": "Caterham",
+      "make": "Mini",
       "color": "#48824d",
-      "car_image": "Graphics/Logos/cheechchong.png"
+      "car_image": "Graphics/CarPreviews/ATIBoy_mini.dds",
+      "logo": "Graphics/Logos/cheechchong.png"
     },
     "[RCV]Neworder": {
       "display": "New Order",
       "short": "NEWORDER",
-      "number": "52",
+      "number": "26",
       "country": "GBR",
       "team": "Foxy Stoat Racing",
-      "make": "Caterham",
+      "make": "Mini",
       "color": "#F97316",
-      "car_image": "Graphics/Logos/stoat.png"
+      "car_image": "D:/SteamLibrary/steamapps/common/Automobilista 2/Vehicles/Textures/CustomLiveries/Overrides/mini_cooper/rcv_neworder_62/preview.dds",
+      "logo": "Graphics/Logos/stoat.png"
     },
     "Daniel Born": {
       "display": "Daniel Born",
       "short": "BORN",
-      "number": "88",
+      "number": "12",
       "country": "RSA",
-      "team": "Red Bull",
-      "make": "Caterham",
+      "team": "Honeydew Police",
+      "make": "Mini",
       "color": "#1a0cc0",
-      "car_image": "Graphics/Logos/redbull.png"
+      "car_image": "Graphics/CarPreviews/DanielBorn_Mini.dds",
+      "logo": "Graphics/Logos/SAPS.png"
     },
     "[RCV]thommo": {
       "display": "Thommo",
@@ -171,39 +176,43 @@
       "number": "58",
       "country": "GBR",
       "team": "Ping",
-      "make": "Caterham",
+      "make": "Mini",
       "color": "#ebf9fa",
-      "car_image": "Graphics/Logos/ping.png"
+      "car_image": "Graphics/CarPreviews/Thommo_Mini.dds",
+      "logo": "Graphics/Logos/ping.png"
     },
     "kf.MTG": {
-      "display": "MTG",
-      "short": "MTG",
+      "display": "kf.MTG",
+      "short": "KF.MTG",
       "number": "00",
       "country": "USA",
       "team": "Silent Assassin",
-      "make": "Caterham",
+      "make": "Mini",
       "color": "#000000",
-      "car_image": "Graphics/Logos/silentassasin2.png"
+      "car_image": "Graphics/CarPreviews/MTG_Mini.dds",
+      "logo": "Graphics/Logos/silentassasin2.png"
     },
     "AlfaQuadSA": {
       "display": "AlfaQuadSA",
       "short": "ALFAQUAD",
-      "number": "12",
+      "number": "17",
       "country": "RSA",
-      "team": "Caterham",
-      "make": "Caterham",
-      "color": "#047857",
-      "car_image": "Graphics/Logos/CaterhamWhite.png"
+      "team": "Spitfire",
+      "make": "Mini",
+      "color": "#544427",
+      "car_image": "Graphics/CarPreviews/AlfaQuadSA_Mini.dds",
+      "logo": "Graphics/Logos/spitfire.png"
     },
     "clinton.nortje": {
       "display": "Clinton Nortje",
       "short": "NORTJE",
-      "number": "121",
+      "number": "64",
       "country": "RSA",
       "team": "Back to the Future",
-      "make": "Caterham",
-      "color": "#e8eb67",
-      "car_image": "Graphics/Logos/BackToFuture.png"
+      "make": "Mini",
+      "color": "#bcac96",
+      "car_image": "D:/SteamLibrary/steamapps/common/Automobilista 2/Vehicles/Textures/CustomLiveries/Overrides/mini_cooper/dnf_clinton_nortje_68/preview.dds",
+      "logo": "Graphics/Logos/commodore2.png"
     },
     "inthebagbud": {
       "display": "InTheBagBud",
@@ -213,7 +222,8 @@
       "team": "Beavertown Neck Oil",
       "make": "Caterham",
       "color": "#18d7e7",
-      "car_image": "Graphics/Logos/Beavertown.png"
+      "car_image": "",
+      "logo": "Graphics/Logos/Beavertown.png"
     },
     "mattikake": {
       "display": "Mattikake",
@@ -221,29 +231,32 @@
       "number": "77",
       "country": "GBR",
       "team": "McLaren Mini",
-      "make": "Caterham",
+      "make": "Mini",
       "color": "#f4b92f",
-      "car_image": "Graphics/Logos/McLaren.webp"
+      "car_image": "D:/SteamLibrary/steamapps/common/Automobilista 2/Vehicles/Textures/CustomLiveries/Overrides/mini_cooper/rcv_mattikake_71/preview.dds",
+      "logo": "Graphics/Logos/McLaren.webp"
     },
     "Lucas Degen": {
       "display": "Lucas Degen",
       "short": "DEGEN",
       "number": "28",
       "country": "NLD",
-      "team": "Mini",
+      "team": "F1 Podcast",
       "make": "MINI",
       "color": "#008000",
-      "car_image": "Graphics/Logos/mini.png"
+      "car_image": "D:/SteamLibrary/steamapps/common/Automobilista 2/Vehicles/Textures/CustomLiveries/Overrides/mini_cooper/rcv_degen_64/preview.dds",
+      "logo": "Graphics/Logos/mini.png"
     },
     "[RCV]muzzer82": {
-      "display": "Muzzer",
+      "display": "Liam Murray",
       "short": "MURRAY",
-      "number": "137",
+      "number": "5",
       "country": "GBR",
       "team": "Rick and Morty",
-      "make": "Caterham",
-      "color": "#215cc0",
-      "car_image": "Graphics/Logos/rickmorty.png"
+      "make": "Mini",
+      "color": "#0bd7cc",
+      "car_image": "D:/SteamLibrary/steamapps/common/Automobilista 2/Vehicles/Textures/CustomLiveries/Overrides/mini_cooper/rcv_liam_murray_54/preview.dds",
+      "logo": "Graphics/Logos/rickmorty.png"
     },
     "grizzlycliff1": {
       "display": "GrizzlyCliff",
@@ -252,8 +265,9 @@
       "country": "GBR",
       "team": "Team Gulf",
       "make": "MINI",
-      "color": "#04dddd",
-      "car_image": "Graphics/Logos/gulf.png"
+      "color": "#d98609",
+      "car_image": "Graphics/CarPreviews/Grizzly_Mini.dds",
+      "logo": "Graphics/Logos/gulf.png"
     },
     "jaavib": {
       "display": "Jaavib",
@@ -263,7 +277,8 @@
       "team": "John Player Special",
       "make": "Caterham",
       "color": "#c4a31e",
-      "car_image": "Graphics/Logos/jps.png"
+      "car_image": "",
+      "logo": "Graphics/Logos/jps.png"
     },
     "Holdany": {
       "display": "Holdany",
@@ -271,9 +286,10 @@
       "number": "99",
       "country": "GBR",
       "team": "Mini",
-      "make": "MINI",
+      "make": "Mini",
       "color": "#e10600",
-      "car_image": "Graphics/Logos/mini.png"
+      "car_image": "",
+      "logo": "Graphics/Logos/mini.png"
     },
     "Bill(AuchAye)_[SR-50]": {
       "display": "Bill",
@@ -283,17 +299,19 @@
       "team": "Thistle Racing",
       "make": "Caterham",
       "color": "#d909b5",
-      "car_image": "Graphics/Logos/ThistleRacing.png"
+      "car_image": "",
+      "logo": "Graphics/Logos/ThistleRacing.png"
     },
     "[RCV]RayFin": {
-      "display": "Rayfin",
-      "short": "RAYFIN",
+      "display": "Ray Finlayson",
+      "short": "FINLAYSON",
       "number": "55",
       "country": "GBR",
       "team": "Canadian Eagle",
-      "make": "Caterham",
+      "make": "Mini",
       "color": "#0bc8d7",
-      "car_image": "Graphics/Logos/EagleRacing.png"
+      "car_image": "D:/SteamLibrary/steamapps/common/Automobilista 2/Vehicles/Textures/CustomLiveries/Overrides/mini_cooper/rcv_rayfin_55/preview.dds",
+      "logo": "Graphics/Logos/EagleRacing.png"
     },
     "Bill(AuchAye)_": {
       "display": "Bill",
@@ -313,7 +331,8 @@
       "team": "Private",
       "make": "Caterham",
       "color": "#16d50d",
-      "car_image": "Graphics/Logos/Cloud.png"
+      "car_image": "",
+      "logo": "Graphics/Logos/Cloud.png"
     },
     "dmk": {
       "display": "DMK",
@@ -321,9 +340,10 @@
       "number": "14",
       "country": "POL",
       "team": "Mini Poland",
-      "make": "MINI",
-      "color": "",
-      "car_image": "Graphics/Logos/mini.png"
+      "make": "Mini",
+      "color": "#e10000",
+      "car_image": "",
+      "logo": "Graphics/Logos/mini.png"
     },
     "[RCV]kenevo": {
       "display": "Kenevo Mini",
@@ -333,7 +353,8 @@
       "team": "Mulch",
       "make": "MINI",
       "color": "",
-      "car_image": "Graphics/Logos/Mulch2.png"
+      "car_image": "",
+      "logo": "Graphics/Logos/Mulch2.png"
     },
     "[RCV]RayFin [MINI Cooper JCW] DNS: clinton.nortje": {
       "display": "Clinton Nortje",
@@ -353,7 +374,8 @@
       "team": "Stig",
       "make": "Caterham",
       "color": "#D32F2F",
-      "car_image": "Graphics/Logos/CaterhamWhite.png"
+      "car_image": "",
+      "logo": "Graphics/Logos/CaterhamWhite.png"
     },
     "laurie_": {
       "display": "Laurie",
@@ -364,6 +386,28 @@
       "make": "",
       "color": "",
       "car_image": ""
+    },
+    "phace": {
+      "display": "phace",
+      "short": "PHACE",
+      "number": "22",
+      "country": "GBR",
+      "team": "DMax",
+      "make": "Mini",
+      "color": "#ffff00",
+      "car_image": "D:/SteamLibrary/steamapps/common/Automobilista 2/Vehicles/Textures/CustomLiveries/Overrides/mini_cooper/rcv_phace_61/preview.dds",
+      "logo": "Graphics/Logos/DMax.png"
+    },
+    "SSRacing_UK": {
+      "display": "SSRacing_UK",
+      "short": "SSRACING_UK",
+      "number": "404",
+      "country": "",
+      "team": "Mini",
+      "make": "Mini",
+      "color": "#dcac05",
+      "car_image": "",
+      "logo": "Graphics/Logos/mini.png"
     }
   },
   "sponsors": {

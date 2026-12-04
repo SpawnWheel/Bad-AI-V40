@@ -25,6 +25,7 @@ TYRE_MAX = 4
 VEC_MAX = 3
 TYRE_COMPOUND_NAME_LENGTH_MAX = 40
 SHARED_MEMORY_NAME = "$pcars2$"
+GRID_WAIT = 30.0 # Seconds after the green flag to wait for AMS2's race positions before giving up on the grid
 
 # Enums
 GAME_STATES = {
@@ -804,10 +805,13 @@ class AMS2EventLogger:
                     positions_ready = True
                     break
             
-            # Proceed if positions are populated, or after 10 seconds of sim time (safety net)
-            if positions_ready or (sim_now - self.starting_grid_pending_sim_time >= 10.0):
+            # Proceed once positions are populated (a replay can take 11 s: Oulton Park MINI). Nothing else
+            # is logged before then, since overtakes and battles need positions too. After 30 s without
+            # any, the green flag goes out with no grid: a grid of all-P0 drivers is the game's own order.
+            if positions_ready or (sim_now - self.starting_grid_pending_sim_time >= GRID_WAIT):
                 green_at = self.starting_grid_pending_sim_time
-                self.log_starting_grid(sim_time=green_at)
+                if positions_ready:
+                    self.log_starting_grid(sim_time=green_at)
                 if not self.green_flag_logged:
                     self.log("SESSION", "Green Flag! The race begins!", sim_time=green_at)
                     self.green_flag_time = green_at

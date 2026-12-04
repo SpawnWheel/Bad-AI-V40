@@ -9,11 +9,11 @@
     "name": "Mini Challenge",
     "short_name": "RCV",
     "season": "Season 15",
-    "round": "Round 4",
-    "event_name": "Sebring ",
+    "round": "Round 7",
+    "event_name": "Londrina",
     "logo": "Graphics/Logos/RCVWhite.png",
     "logo_tint_white": false,
-    "event_flag": "Graphics/Flags/USA.png"
+    "event_flag": "Graphics/Flags/BRA.png"
   },
   "theme": {
     "accent": "#E10600",
@@ -105,6 +105,7 @@
     "pit_stops": true,
     "gap_tracker": true,
     "radio": true,
+    "focus": true,
     "chequered": true,
     "results": true,
     "stewards": true,
@@ -141,7 +142,7 @@
       "display": "ATI Boy",
       "short": "ATIBOY",
       "number": "420",
-      "country": "NLD",
+      "country": "NED",
       "team": "Cheech and Chong",
       "make": "Mini",
       "color": "#48824d",
@@ -208,7 +209,7 @@
       "short": "NORTJE",
       "number": "64",
       "country": "RSA",
-      "team": "Back to the Future",
+      "team": "C64",
       "make": "Mini",
       "color": "#bcac96",
       "car_image": "D:/SteamLibrary/steamapps/common/Automobilista 2/Vehicles/Textures/CustomLiveries/Overrides/mini_cooper/dnf_clinton_nortje_68/preview.dds",
@@ -240,16 +241,16 @@
       "display": "Lucas Degen",
       "short": "DEGEN",
       "number": "28",
-      "country": "NLD",
-      "team": "Mini",
+      "country": "NED",
+      "team": "F1 Podcast",
       "make": "MINI",
       "color": "#008000",
-      "car_image": "",
-      "logo": "Graphics/Logos/mini.png"
+      "car_image": "D:/SteamLibrary/steamapps/common/Automobilista 2/Vehicles/Textures/CustomLiveries/Overrides/mini_cooper/rcv_degen_64/preview.dds",
+      "logo": "C:/Users/DANIE/Downloads/unnamed.jpg"
     },
     "[RCV]muzzer82": {
-      "display": "Liam Murray",
-      "short": "MURRAY",
+      "display": "Muzzer",
+      "short": "MUZZER",
       "number": "5",
       "country": "GBR",
       "team": "Rick and Morty",
@@ -303,8 +304,8 @@
       "logo": "Graphics/Logos/ThistleRacing.png"
     },
     "[RCV]RayFin": {
-      "display": "Ray Finlayson",
-      "short": "FINLAYSON",
+      "display": "RayFin",
+      "short": "RAYFIN",
       "number": "55",
       "country": "GBR",
       "team": "Canadian Eagle",
@@ -352,8 +353,8 @@
       "country": "GBR",
       "team": "Mulch",
       "make": "MINI",
-      "color": "",
-      "car_image": "",
+      "color": "#1b6103",
+      "car_image": "Graphics/CarPreviews/Kenevo_Mini.dds",
       "logo": "Graphics/Logos/Mulch2.png"
     },
     "[RCV]RayFin [MINI Cooper JCW] DNS: clinton.nortje": {
@@ -386,6 +387,28 @@
       "make": "",
       "color": "",
       "car_image": ""
+    },
+    "phace": {
+      "display": "phace",
+      "short": "PHACE",
+      "number": "22",
+      "country": "COD",
+      "team": "DMax",
+      "make": "Mini",
+      "color": "#ffff00",
+      "car_image": "D:/SteamLibrary/steamapps/common/Automobilista 2/Vehicles/Textures/CustomLiveries/Overrides/mini_cooper/rcv_phace_61/preview.dds",
+      "logo": "Graphics/Logos/DMax.png"
+    },
+    "SSRacing_UK": {
+      "display": "SSRacing_UK",
+      "short": "SSRACING_UK",
+      "number": "404",
+      "country": "GBR",
+      "team": "Mini",
+      "make": "Mini",
+      "color": "#dcac05",
+      "car_image": "",
+      "logo": "Graphics/Logos/mini.png"
     }
   },
   "sponsors": {
@@ -420,9 +443,15 @@
     },
     "Larry McReynolds": {
       "bio": "Championship-winning NASCAR crew chief and technical race analyst."
+    },
+    "Martin Haven": {
+      "bio": "British motorsport sports broadcaster. Lead commentator for the FIA World Endurance Championship."
+    },
+    "Anthony Davidson": {
+      "bio": "Former F1 driver, 2014 World Endurance Champion. Commentator for Sky Sports F1 and WEC."
     }
   },
-  "commentator_photo": "Graphics/Logos/Mike-Joy-Larry-McReynolds-Darrell-Waltrip.jpg",
+  "commentator_photo": "Graphics/Commentators/DavidsonHaven.jfif",
   "commentator_disclaimer": null,
   "championship_preset": "Mini Season 15"
 }

@@ -747,7 +747,7 @@ class GraphicsSetup:
         styled_button(btns, "Re-match car images", self.rematch_images).pack(side='left')
         styled_button(btns, "Auto-fill logos & colours", self.auto_fill_logos).pack(side='left', padx=(6, 0))
         styled_button(btns, "AI fill from race notes", self.ai_fill_drivers, primary=True).pack(side='left', padx=6)
-        styled_button(btns, "AI guess countries", self.ai_guess_countries).pack(side='left')
+        styled_button(btns, "AI guess countries…", self.ai_guess_countries).pack(side='left')
         btns2 = tk.Frame(f, bg=CARD)
         btns2.pack(fill='x', pady=(6, 0))
         styled_button(btns2, "Show on preview", self.preview_selected_driver).pack(side='left')
@@ -844,41 +844,165 @@ class GraphicsSetup:
         return api_key, model
 
     def ai_guess_countries(self):
-        """Asks the AI to guess the nationality of every driver with no country, from their name."""
-        names = [n for n in self.race.drivers if not (self.cfg['drivers'][n].get('country') or '').strip()]
-        if not names:
-            self.set_status("Every driver already has a country.")
-            return
-        gem = self._gemini()
-        if not gem:
-            return
-        self.set_status(f"Asking the AI to guess the country of {len(names)} drivers from their names...")
-        # The display name reads better than a log name with a team tag
-        shown = {(self.cfg['drivers'][n].get('display') or n): n for n in names}
+        """Asks which way to set the countries: from screenshots of the driver list with its flags (any number,
+        for a list too long for one screen), and/or guessed from the names of the drivers still without one."""
+        win = tk.Toplevel(self.root)
+        win.title("AI countries")
+        win.configure(bg=CARD, padx=16, pady=14)
+        win.transient(self.root)
+        win.resizable(False, False)
+        images = []  # (label, PIL image)
+        tk.Label(win, text=("Add screenshots of the driver list showing their flags: as many as it takes to show "
+                            "everyone (paste each with Ctrl+V, or pick the files). The AI reads the flag next to "
+                            "each name and sets that country, replacing a wrong one."),
+                 bg=CARD, fg=MUTED, font=(FONT, 9), wraplength=440, justify='left').pack(anchor='w')
+        listbox = tk.Listbox(win, height=6, width=60, bg=INPUT, fg=FG, relief='flat', highlightthickness=0,
+                             selectbackground=ACCENT, font=(FONT, 9), activestyle='none')
+        listbox.pack(fill='x', pady=(8, 4))
+        status = tk.Label(win, text="No screenshots yet.", bg=CARD, fg=DIM, font=(FONT, 8), anchor='w')
+
+        def refresh():
+            listbox.delete(0, 'end')
+            for label, im in images:
+                listbox.insert('end', f"{label}   ({im.width}×{im.height})")
+            status.config(text=f"{len(images)} screenshot{'s' if len(images) != 1 else ''}." if images
+                          else "No screenshots yet.")
+
+        def add_image(label, im):
+            try:
+                im.load()
+            except Exception as e:
+                status.config(text=f"Could not open {label}: {e}")
+                return
+            images.append((label, im))
+            refresh()
+
+        def pick():
+            paths = filedialog.askopenfilenames(parent=win, title="Choose screenshots of the driver list",
+                                                filetypes=[("Images", "*.png *.jpg *.jpeg *.webp *.bmp"),
+                                                           ("All files", "*.*")])
+            for p in paths:
+                try:
+                    add_image(os.path.basename(p), Image.open(p))
+                except Exception as e:
+                    status.config(text=f"Could not open {os.path.basename(p)}: {e}")
+
+        def paste(event=None):
+            try:
+                from PIL import ImageGrab
+                clip = ImageGrab.grabclipboard()
+            except Exception:
+                clip = None
+            if isinstance(clip, list):  # files copied in Explorer
+                for p in clip:
+                    if str(p).lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".bmp")):
+                        try:
+                            add_image(os.path.basename(p), Image.open(p))
+                        except Exception as e:
+                            status.config(text=f"Could not open {os.path.basename(p)}: {e}")
+            elif clip is not None and hasattr(clip, 'size'):
+                add_image(f"Pasted screenshot {sum(1 for l, _ in images if l.startswith('Pasted')) + 1}", clip)
+            else:
+                status.config(text="No image on the clipboard: take a screenshot first (Win+Shift+S).")
+            return 'break'
+
+        def remove():
+            for i in sorted(listbox.curselection(), reverse=True):
+                del images[i]
+            refresh()
+
+        row = tk.Frame(win, bg=CARD)
+        row.pack(fill='x')
+        styled_button(row, "Add screenshots…", pick).pack(side='left')
+        styled_button(row, "Paste (Ctrl+V)", paste).pack(side='left', padx=6)
+        styled_button(row, "Remove", remove).pack(side='left')
+        status.pack(fill='x', pady=(6, 0))
+        guess_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(win, text="Guess the drivers still without a country from their names",
+                       variable=guess_var, bg=CARD, fg=FG, selectcolor=INPUT, activebackground=CARD,
+                       activeforeground=FG, font=(FONT, 9)).pack(anchor='w', pady=(8, 0))
+        tk.Label(win, text="With no screenshots it only guesses from the names.", bg=CARD, fg=DIM,
+                 font=(FONT, 8)).pack(anchor='w')
+
+        def go():
+            if not images and not guess_var.get():
+                status.config(text="Add a screenshot, or tick the name guess.")
+                return
+            gem = self._gemini()
+            if not gem:
+                return
+            shots = [im for _, im in images]
+            guess = guess_var.get()
+            win.destroy()
+            self._run_country_ai(shots, guess, gem)
+
+        bottom = tk.Frame(win, bg=CARD)
+        bottom.pack(fill='x', pady=(12, 0))
+        styled_button(bottom, "Set countries", go, primary=True).pack(side='right')
+        styled_button(bottom, "Cancel", win.destroy).pack(side='right', padx=6)
+        win.bind('<Control-v>', paste)
+        win.bind('<Control-V>', paste)
+        win.bind('<Escape>', lambda e: win.destroy())
+        win.focus_set()
+
+    def _run_country_ai(self, shots, guess, gem):
+        """Reads the flags off the screenshots (they replace what is set), then guesses the countries still blank
+        from the names when `guess` is on. Changes the setup in memory: Save keeps them."""
+        drivers = self.cfg['drivers']
+        aliases = {n: [drivers[n].get('display'), drivers[n].get('short')] for n in self.race.drivers}
+        if shots:
+            self.set_status(f"Reading the flags off {len(shots)} screenshot{'s' if len(shots) != 1 else ''}"
+                            f" with the AI...")
+        else:
+            self.set_status("Asking the AI to guess the countries from the names...")
 
         def work():
+            seen, guesses, shown, error = {}, {}, {}, None
             try:
-                ask = creator.make_gemini_asker(gem[0], gem[1], 'LOW', 4096)
-                guesses = creator.ai_guess_countries(list(shown), ask)
+                if shots:
+                    from launcher_app import qualifying_ai
+                    seen = qualifying_ai.read_flags(shots, aliases, gem[0], gem[1])
+                if guess:
+                    blank = [n for n in self.race.drivers
+                             if n not in seen and not (drivers[n].get('country') or '').strip()]
+                    # The display name reads better than a log name with a team tag
+                    shown = {(drivers[n].get('display') or n): n for n in blank}
+                    if shown:
+                        ask = creator.make_gemini_asker(gem[0], gem[1], 'LOW', 4096)
+                        guesses = creator.ai_guess_countries(list(shown), ask)
             except Exception as e:
-                msg = f"Country guess failed: {e}"
-                self.root.after(0, lambda: self.set_status(msg))
-                return
+                error = str(e)
 
             def done():
-                n = 0
+                changed = []
+                for name, code in seen.items():
+                    old = (drivers[name].get('country') or '').upper()
+                    if old != code:
+                        changed.append(f"{name} {old + '→' if old else ''}{code}")
+                        drivers[name]['country'] = code
+                guessed = 0
                 for label, code in guesses.items():
-                    d = self.cfg['drivers'][shown[label]]
+                    d = drivers[shown[label]]
                     if not (d.get('country') or '').strip():
                         d['country'] = code
-                        n += 1
+                        guessed += 1
                 self.refresh_driver_tree()
                 self.show_driver_form()
                 self.schedule_preview()
-                left = len(names) - n
-                self.set_status(f"AI guessed {n} countries from the names"
-                                + (f" ({left} left blank: nothing to go on)" if left else "")
-                                + ". They are guesses - check them, then Save.")
+                parts = []
+                if shots:
+                    parts.append(f"Flags: read {len(seen)} of {len(self.race.drivers)} drivers, "
+                                 f"changed {len(changed)}" + (f" ({', '.join(changed[:4])}"
+                                                              + ("…" if len(changed) > 4 else "") + ")"
+                                                              if changed else ""))
+                if guess and shown:
+                    parts.append(f"guessed {guessed} from the names (check those)")
+                left = [n for n in self.race.drivers if not (drivers[n].get('country') or '').strip()]
+                if left:
+                    parts.append(f"{len(left)} still blank")
+                if error:
+                    parts.append(f"AI failed: {error}")
+                self.set_status(("; ".join(parts) or "Nothing changed") + ". Save to keep them.")
             self.root.after(0, done)
         threading.Thread(target=work, daemon=True).start()
 

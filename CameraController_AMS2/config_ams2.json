@@ -5,6 +5,7 @@
         "max_participants": 17,
         "api_key": "",
         "gemini_model": "gemini-4-hydrogen",
-        "gemini_thinking_level": "HIGH"
+        "gemini_thinking_level": "HIGH",
+        "auto_sync_replay": false
     }
 }

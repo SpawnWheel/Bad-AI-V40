@@ -59,6 +59,8 @@ AUTO_TYPES = {
     'gap_tracker': 'Last 4 laps: lap times of a car steadily catching (or dropping back from) the one ahead, '
                    'side by side, from lap 5',
     'radio': 'Team radio quotes (middle right)',
+    'focus': 'Who the camera is on: a lower third after each camera cut (position, name, flag, team, car and a '
+             'caption of up to 6 words the AI writes)',
     'chequered': 'Chequered flag banner (top centre; the timing tower comes off)',
     'results': 'Final classification panel',
 }
@@ -123,7 +125,7 @@ DEFAULT_CONFIG = {
     'render_fps': 15,
     'drivers': {},
     # Sponsors: name and/or logo each, always on another graphic, never on their own. Title: race card,
-    # chequered flag and results. Timing: the timing tower and gap trends. Partner: after the
+    # chequered flag and results. Timing: the timing tower, gap trends and the camera focus cards. Partner: after the
     # start, gaps on track and the pit stop timer. Only the logo is shown, no caption.
     'sponsors': {k: {'name': '', 'logo': ''} for k in ('title', 'timing', 'partner')},
     # AI commentator name (as in the commentary) -> {'bio': short line shown under their name}

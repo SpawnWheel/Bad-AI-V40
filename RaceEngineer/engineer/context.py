@@ -8,6 +8,7 @@ from race.gaps import GapAnalysis
 from race.standings import timing_board
 from race.strategy import RaceStrategy, strategy_engine
 from race.pit_stop_tracker import pit_stop_tracker
+from practice.handling import judge_pressure_profile
 
 
 def _tyre_window_line(snapshot) -> str:
@@ -142,7 +143,10 @@ def build_telemetry_context(
         return "NO TELEMETRY AVAILABLE (no sim running - Automobilista 2 / RaceRoom - or no active session)."
 
     if snapshot.game_state == GameState.GAME_FRONT_END:
-        return "SESSION MODE: FRONT-END / PADDOCK MENU (Standing by to load into track session)."
+        menu = "SESSION MODE: FRONT-END / PADDOCK MENU, between sessions (Standing by to load into track session)."
+        if extras.get("fuel_planning"):
+            menu += "\n" + extras["fuel_planning"]
+        return menu
 
     if strategy is None:
         strategy = strategy_engine.compute_strategy(snapshot, fuel, tires)
@@ -228,19 +232,14 @@ def build_telemetry_context(
         for i, c in enumerate(corners):
             spread = inn[i] - out[i] if len(inn) > i and len(out) > i else 0.0
             mid_diff = cen[i] - ((inn[i] + out[i]) / 2.0) if len(cen) > i else 0.0
-            min_io = min(inn[i], out[i]) if len(inn) > i and len(out) > i else 0.0
-            max_io = max(inn[i], out[i]) if len(inn) > i and len(out) > i else 0.0
 
             if i < 2:
                 spread_eval = "camber optimal (target ~7°C)" if 5.0 <= spread <= 9.0 else ("too much neg camber (>9°C)" if spread > 9.0 else "insufficient camber (<5°C)")
             else:
                 spread_eval = "camber optimal (rear target ~4°C)" if 2.0 <= spread <= 6.0 else ("too much neg camber (>6°C)" if spread > 6.0 else "insufficient camber (<2°C)")
-            if cen[i] > max_io or mid_diff > 2.0:
-                press_eval = "over-inflated / bulging out"
-            elif cen[i] < min_io or mid_diff < -2.0:
-                press_eval = "under-inflated / bulging in"
-            else:
-                press_eval = "pressure optimal (no bulging)"
+            prof, _ = judge_pressure_profile(inn[i], cen[i], out[i]) if len(cen) > i and len(inn) > i and len(out) > i else ("COLD", 0.0)
+            press_eval = {"HIGH": "middle hot - pressure high", "LOW": "middle cool - pressure low",
+                          "COLD": "too cold to read pressure", "OK": "flat - no pressure signal (±3°C)"}[prof]
 
             three_point_lines.append(
                 f"  {c}: Inner {inn[i]:.0f}°C | Mid {cen[i]:.0f}°C | Outer {out[i]:.0f}°C (Spread: {spread:+.1f}°C [{spread_eval}], Mid: {mid_diff:+.1f}°C [{press_eval}])"
@@ -302,6 +301,11 @@ def build_telemetry_context(
                 f"S3 {fmt_time(snapshot.sector3_time)} (best: {fmt_time(snapshot.best_sector3_time)})",
             ])
 
+        burn_txt = (f"burn {fuel.avg_per_lap:.2f} L/lap ({fuel.burn_source}), ~{fuel.laps_remaining_fuel:.1f} laps in the tank"
+                    if (fuel.avg_per_lap > 0.2 and fuel.burn_source != "default") else "burn not measured yet")
+        lines.append(f"[FUEL — don't bring it up yourself; answer if he asks] In the car now: {fuel.current_liters:.1f} L | {burn_txt}")
+        if extras.get("fuel_planning"):
+            lines.append(extras["fuel_planning"])
         lines.extend([
             f"[TIRES FOR FLYING LAP] {tires.compound} | Tread: {tire_temps_str}"
             + (f"\n{tyre_window}" if tyre_window else " (optimal grip window ~80–100°C)"),
@@ -384,6 +388,15 @@ def build_telemetry_context(
             lines.append("[TRACK POSITION]: IN THE PIT LANE")
         if extras.get("radar") and snapshot.race_state != RaceState.RACESTATE_NOT_STARTED:
             lines.append(extras["radar"])
+        try:
+            from utils.names import spoken_names_line
+            near = [p.name for p in sorted(snapshot.participants or (), key=lambda p: p.position)
+                    if p.is_active and p.name and (p.position == 1 or abs(p.position - snapshot.position) <= 5)]
+            sn = spoken_names_line(near)
+            if sn:
+                lines.append(sn)
+        except Exception:
+            pass
         lines.append(timing_board_table)
         if incidents_summary and "Track clear" not in incidents_summary:
             lines.append(incidents_summary)
@@ -403,6 +416,7 @@ def build_telemetry_context(
              if fuel.needs_pit_stop and fuel.pit_window_lap else f"  Short to the flag by: {fuel.fuel_required_liters:.1f}L net"),
             f"  AUTHORITATIVE FUEL STATUS: {strategy.fuel_status_label}",
             f"[PIT STRATEGY — AUTHORITATIVE]",
+            f"  {strategy.mandatory_line}" if strategy.mandatory_line else "",
             f"  Recommended Pit Window: {strategy.combined_pit_window}",
             (f"  Pit calls: heads-up at the start of Lap {fuel.pit_window_lap - 1}, 'box this lap' at the start of Lap {fuel.pit_window_lap}, reminder before pit entry"
              if fuel.needs_pit_stop and fuel.pit_window_lap else "  Pit calls: none planned"),
@@ -411,6 +425,8 @@ def build_telemetry_context(
             f"  Pit loss: {strategy.pit_loss_breakdown}" if strategy.pit_loss_breakdown else f"  {pit_loss_desc}",
             f"  Pit Urgency: {strategy.pit_urgency}",
             f"  Strategy Rationale: {strategy.rationale}",
+            extras.get("strategy_options") or "",
+            extras.get("after_stops") or "",
             f"[TIRE LIFE & HEALTH] {tires.compound} | Temps: {tire_temps_str}{balance_note}",
             f"  Life: {tire_life_str}",
             f"  Condition: {tires.condition_summary}",

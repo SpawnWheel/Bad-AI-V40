@@ -9,6 +9,7 @@ import os
 import re
 
 from . import config as gcfg
+from . import focus
 from .race_data import commentator_names, fmt_clock, norm_key, parse_clock, read_commentary
 from .renderer import STEWARDS_WORDS, OverlayRenderer
 from .templates import race_time_label
@@ -71,7 +72,7 @@ def build_facts(race, cfg):
         stops = [(s, v) for s, v in stops if v]
         if stops:
             best = min(stops, key=lambda x: x[1])
-            add('Quickest pit stop (stationary)', f"{best[1]:.1f}s", best[0]['driver'], short='QUICKEST STOP')
+            add('Quickest pit stop (stationary)', f"{best[1]:.3f}s", best[0]['driver'], short='QUICKEST STOP')
         if st['incidents_by']:
             who, n = max(st['incidents_by'].items(), key=lambda kv: kv[1])
             if n > 1:
@@ -222,6 +223,12 @@ def build_brief(project_path, cfg, race, renderer):
             timeline.append((t, f"CAMERA now following {name}"))
     timeline.sort(key=lambda x: x[0])
     lines.extend(f"{fmt_clock(t)} {txt}" for t, txt in timeline)
+
+    shots = focus.brief_lines(race, cfg) if cfg['auto_graphics'].get('focus', True) else []
+    if shots:
+        lines.append(f'\n=== CAMERA SHOTS (write one "focus" caption per shot, at most {focus.FOCUS_MAX_WORDS} words; '
+                     'the data is at the moment the card comes up, gaps in seconds) ===')
+        lines.extend(shots)
 
     pace = pace_lines(race)
     if pace:
