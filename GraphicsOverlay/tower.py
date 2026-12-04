@@ -1,7 +1,7 @@
 """Full timing tower, drawn from recorded live timing (RaceRoom and AMS2).
 
 WEC-style: logo and race clock on top, an accent title bar, one row per car (position, team/make
-logo, car number, name and interval/gap), class bars in multi-class races and a flag/event footer.
+logo, car number in the driver's colour, the flag behind the name, name and interval/gap), class bars in multi-class races and a flag/event footer.
 The value column cycles through the configured modes, and cars that change places slide
 past each other. The tower is only as wide as its names need (up to the configured width), and
 turns yellow while a yellow flag is out.
@@ -11,11 +11,11 @@ import colorsys
 import hashlib
 import os
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 from . import config as gcfg
 from .drawing import (add_shadow, ease_in, ease_out, ellipsize, fit_font, fit_image, font, h_gradient,
-                      load_image, rgba, round_outline, round_rect, text_vcenter, text_w)
+                      load_image, race_number_font, rgba, round_outline, round_rect, text_vcenter, text_w)
 from .race_data import norm_key
 from .templates import FASTEST_PURPLE, FLAG_COLORS, contrast_text
 from .timing import FINISH_FINISHED, row_value
@@ -41,6 +41,13 @@ YELLOW_DARK = rgba('#C99A00')
 # Recognisable chip colours for common makes; anything else gets a stable colour from its name
 MAKE_COLORS = gcfg.MAKE_COLORS
 CLASS_COLORS = ['#E10600', '#19C463', '#2D7FF9', '#FFC400', '#A239FF', '#FF7A00']
+NUMBER_SIZE = 0.88   # car numbers: this share of the name's font size
+NUMBER_LEAN = 0.2    # ... leaned forward like a number on a car door
+NUMBER_OUTLINE = (8, 10, 14, 235)
+FLAG_ROW_W = 5.5     # the flag behind a name is this many row heights long
+FLAG_ALPHA = 0.55    # ... this strong at the start, fading out to nothing
+FLAG_HOLD = 0.1      # ... and starts fading after this share of its length
+FLAG_DARKEN = 0.15
 
 
 def stable_color(text):
@@ -82,6 +89,8 @@ class TimingTower:
         self.cycle_sec = max(3.0, float(self.lay.get('cycle_sec') or 15))
         self._cache = {}
         self._make_logos = {}
+        self._numbers = {}       # (number, colour, size) -> leaned number image
+        self._flag_strips = {}   # (country, w, h) -> faded flag strip behind a name
         self._make_files = gcfg.list_images(MAKE_DIR)
         self.fps = 30.0
         # AMS2 must be recorded with its own leaderboard up, so there the tower is fully opaque and grows to
@@ -165,18 +174,30 @@ class TimingTower:
         """Column offsets for a row of height h."""
         # As big as the row allows, so the names still read on a small screen
         fs = max(12, int(h * 0.8))
-        pos_w = int(h * 1.25)
-        # Wide enough for wordmark logos (VOLVO, HONDA) to read, not just badges
-        tile_w = int(h * 2.1)
-        num_w = int(h * 1.35)
+        # Kept tight so the names start close to the left: the position, the logo and only as wide as the
+        # widest car number in the field
+        pos_w = int(h * 1.05)
+        # Still wide enough for wordmark logos (VOLVO, PING) to read, not just badges
+        tile_w = int(h * 1.7)
+        num_w = self._number_col_w(h, fs)
         x_tile = 4 + pos_w
-        x_num = x_tile + tile_w + 6
+        x_num = x_tile + tile_w + 4
         fv = font(fs - 3, 'semibold_cond')
         val_w = 0
         if any(m in ('interval', 'gap') for m in self.modes):
             val_w = int(max(text_w(fv, v) for v in ('+00.000', '+2 LAPS', 'INTERVAL', 'LEADER')) + 18)
         return {'fs': fs, 'pos_w': pos_w, 'tile_w': tile_w, 'x_tile': x_tile, 'num_w': num_w, 'x_num': x_num,
-                'name_x': x_num + num_w + 9, 'val_w': val_w}
+                'name_x': x_num + num_w + 6, 'val_w': val_w}
+
+    def _number_col_w(self, h, fs):
+        """Width of the car number column: the widest number in the field as drawn (see _number_img)."""
+        key = ('col', h)
+        if key not in self._numbers:
+            names = self.timing.order_names() or self.race.drivers
+            nums = {str(self.tpl.meta(n).get('number') or self.timing.entry(n).get('num') or '') for n in names}
+            widths = [self._number_img(n, (255, 255, 255, 255), fs * NUMBER_SIZE, 999).width for n in nums if n]
+            self._numbers[key] = int(max(widths + [h * 0.7]))
+        return self._numbers[key]
 
     def _yellow(self, idx, flag):
         """'yellow' / 'double yellow' while a yellow is out (flag events, or the recorded sector yellows)."""
@@ -415,6 +436,52 @@ class TimingTower:
             self._make_logos[key] = tile
         return self._make_logos[key]
 
+    def _number_img(self, num, color, size, max_w):
+        """The car number in a race-number font, in the driver's colour with a thin dark outline, leaned forward.
+        At most max_w wide."""
+        key = (num, color, size, max_w)
+        if key not in self._numbers:
+            f = race_number_font(size)
+            stroke = 2
+            w = int(f.getlength(num)) + 4 * stroke + 12
+            h = int(size * 1.4) + 2 * stroke
+            img = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+            ImageDraw.Draw(img).text((w / 2, h / 2), num, font=f, fill=color, anchor='mm', stroke_width=stroke,
+                                     stroke_fill=NUMBER_OUTLINE)
+            img = img.transform(img.size, Image.AFFINE, (1, NUMBER_LEAN, -NUMBER_LEAN * h / 2, 0, 1, 0),
+                                Image.BICUBIC)
+            box = img.getbbox()
+            if box:
+                img = img.crop(box)
+            if img.width > max_w:
+                k = max_w / img.width
+                img = img.resize((max(1, int(img.width * k)), max(1, int(img.height * k))), Image.LANCZOS)
+            self._numbers[key] = img
+        return self._numbers[key]
+
+    def _flag_strip(self, country, w, h):
+        """The country's flag filling w x h, darkened a little and fading out to the right, to sit behind the
+        name; None without a flag."""
+        key = (country, w, h)
+        if key not in self._flag_strips:
+            strip = None
+            flag = self.tpl.flag_img(country, h * 2) if country else None
+            if flag is not None:
+                k = max(w / flag.width, h / flag.height)
+                flag = flag.convert('RGBA').resize((max(1, int(flag.width * k + 0.5)), max(1, int(flag.height * k + 0.5))),
+                                                   Image.LANCZOS)
+                left, top = (flag.width - w) // 2, (flag.height - h) // 2
+                strip = flag.crop((left, top, left + w, top + h))
+                strip.alpha_composite(Image.new('RGBA', (w, h), (0, 0, 0, int(255 * FLAG_DARKEN))))
+                ramp = Image.new('L', (w, 1))
+                for x in range(w):
+                    p = max(0.0, (x / max(1, w - 1) - FLAG_HOLD) / (1 - FLAG_HOLD))
+                    p = p * p * (3 - 2 * p)
+                    ramp.putpixel((x, 0), int(255 * FLAG_ALPHA * (1 - p)))
+                strip.putalpha(ImageChops.multiply(strip.getchannel('A'), ramp.resize((w, h))))
+            self._flag_strips[key] = strip
+        return self._flag_strips[key]
+
     def _chip_color(self, name, make):
         c = self.tpl.meta(name).get('color')
         if c:
@@ -455,14 +522,16 @@ class TimingTower:
             ini = initials(make)
             text_vcenter(img, x + tw / 2, cy + 1, ini, fit_font(ini, tw - 4, int(h * 0.5), 'bold_cond', 8),
                          contrast_text(chip), 'm')
-        # Car number
+        # The driver's flag behind the start of the name, fading out to the right
+        strip = self._flag_strip(meta.get('country'), int(h * FLAG_ROW_W), h - 2)
+        if strip is not None:
+            img.alpha_composite(strip, (cols['name_x'] - 6, y + 1))
+        # Car number in the driver's colour, leaned like a race number
         x, num_w = cols['x_num'], cols['num_w']
         num = str(meta.get('number') or self.timing.entry(name).get('num') or '')
         if num:
-            text_vcenter(img, x + num_w / 2, cy + 1, num, fit_font(num, num_w - 2, fs - 2, 'bold_cond', 9),
-                         th.text, 'm')
-        x += num_w
-        round_rect(img, (x, y + 4, x + 2, y + h - 4), 0, (255, 255, 255, 110))
+            nimg = self._number_img(num, self.tpl._bright(self.tpl.driver_color(name)), fs * NUMBER_SIZE, num_w)
+            img.alpha_composite(nimg, (int(x + num_w / 2 - nimg.width / 2), int(cy + 1 - nimg.height / 2)))
         x = cols['name_x']
         # Name / team, and the value box
         val_w = cols['val_w'] if mode in ('interval', 'gap') else 0
