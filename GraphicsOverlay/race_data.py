@@ -6,6 +6,7 @@ with the recorded video and the commentary audio.
 import bisect
 import json
 import os
+import random
 import re
 
 
@@ -41,6 +42,7 @@ VEHICLE_SUFFIX_RE = re.compile(r'\s+\[[^\]]*\]\s*$')
 WATCH_RE = re.compile(r'Watching (.+?) \(P(\d+)\)')
 PASSIVE_LEAD = 8.0      # stopped/pit alerts can be logged a few seconds after cars start passing
 PIT_EXIT_GRACE = 3.0
+PIT_JITTER = 0.45  # seconds either way added to a stop's whole-second time (see stop_stationary)
 STOPPED_YELLOW_MAX = 10.0  # a stopped car shows a yellow until it moves again, at most this long
 STOPPED_YELLOW_BRIDGE = 3.0  # stoppages closer together than this run as one yellow
 FASTEST_LAP_FROM = 2       # fastest laps only count from this lap (the opening lap is skipped)
@@ -469,8 +471,16 @@ class RaceData:
 
     @staticmethod
     def stop_stationary(stop):
+        """Seconds the car stood in its box. The log only has whole seconds, so a small random part (up to
+        PIT_JITTER either way) makes it read like a timed stop (34 -> 33.859). It is seeded from the stop, so the
+        same stop always gets the same time: the pit timer and the quickest stop stat agree, render after render."""
         if stop.get('box') is not None and stop.get('leave') is not None:
-            return stop['leave'] - stop['box']
+            secs = stop['leave'] - stop['box']
+            if secs <= 0:
+                return secs
+            jitter = random.Random(f"{stop.get('driver')}|{stop['enter']}|{stop['box']}|{stop['leave']}").uniform(
+                -PIT_JITTER, PIT_JITTER)
+            return round(max(0.3, secs + jitter), 3)
         return None
 
     @staticmethod

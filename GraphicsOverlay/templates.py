@@ -833,6 +833,127 @@ class Templates:
             self.car_on_top(img, car, cx, by + sink)
         return img
 
+    def card_focus(self, g):
+        """Who the camera is on, as a broadcast lower third: a team-colour position block, the flag, first name and
+        number over the SURNAME in the team colour with the team name and logo under it, and the caption (a few
+        words, highlighted words in the second accent colour) in a panel on the right, on up to two lines. The
+        timing sponsor sits in a tab on the top left and the car stands on the top right."""
+        th = self.th
+        name = g['driver']
+        d = g.get('data', {})
+        m = self.meta(name)
+        col = self.driver_color(name)
+        body_h, slant, pos_w, sink = 88, 14, 66, 12
+        parts = m['display'].split()
+        first, last = (' '.join(parts[:-1]), parts[-1]) if len(parts) > 1 else ('', m['display'])
+        f_first, f_num, f_team = font(20, 'semibold_cond'), font(16, 'bold_cond'), font(16, 'semibold_cond')
+        last = last.upper()
+        f_last = fit_font(last, 360, 38, 'bold_cond')
+        flag = self.flag_img(m.get('country'), 16)
+        num = f"#{m['number']}" if m.get('number') else ''
+        line1_w = (flag.width + 8 if flag is not None else 0) + (text_w(f_first, first) + 10 if first else 0) + (
+            text_w(f_num, num) if num else 0)
+        logo = self.badge(name, 20)
+        team = ellipsize((m.get('team') or '').upper(), f_team, 260) if m.get('team') else ''
+        team_w = (text_w(f_team, team) if team else 0) + ((8 if team else 0) + logo.width if logo is not None else 0)
+        name_w = max(line1_w, text_w(f_last, last), team_w, 120)
+        x0 = pos_w + slant + 16
+        cap_x = int(x0 + name_w + 24)
+        # The caption: one line when short, else two of about the same width
+        tokens = self._caption_tokens(d.get('text') or '', name)
+        f_cap = font(28, 'bold_cond')
+        lines = self._caption_lines(tokens, f_cap, 280)
+        line_w = lambda ln: text_w(f_cap, ' '.join(w for w, _ in ln))
+        cap_w = max([line_w(ln) for ln in lines] or [0])
+        W = cap_x + (int(cap_w) + 2 * 26 + slant if lines else 0)
+        tab = self.sponsor_tab('timing')
+        car = self.car(name, 210, 84)
+        if car is not None:
+            W = max(W, (tab.width if tab is not None else pos_w) + 16 + car.width + 10)
+        top = max(tab.height if tab is not None else 0, car.height - sink if car is not None else 0)
+        H = top + body_h
+        img = Image.new('RGBA', (int(W), int(H)), (0, 0, 0, 0))
+        by = top
+        corners = (False, True, True, True) if tab is not None else None
+        self.bar(img, (0, by, W, by + body_h), corners=corners)
+        self.colour_wash(img, 0, by, cap_x, body_h, col)
+        # Position block
+        ink = self.team_block(img, 0, by, pos_w, body_h, col, slant)
+        self.pos_number(img, pos_w / 2 + 2, by + body_h / 2 + 1, d.get('pos'), 52, ink)
+        # Flag, first name and number / SURNAME / team name and logo
+        x = x0
+        cy = by + 17
+        if flag is not None:
+            img.alpha_composite(flag, (int(x), int(cy - flag.height / 2)))
+            x += flag.width + 8
+        if first:
+            text_vcenter(img, x, cy, first, f_first, th.text)
+            x += text_w(f_first, first) + 10
+        if num:
+            text_vcenter(img, x, cy, num, f_num, th.muted)
+        text_vcenter(img, x0, by + 46, last, f_last, self._bright(col))
+        tx, ty = x0, by + 73
+        if team:
+            text_vcenter(img, tx, ty, team, f_team, (255, 255, 255, 200))
+            tx += text_w(f_team, team) + 8
+        if logo is not None:
+            img.alpha_composite(logo, (int(tx), int(ty - logo.height / 2)))
+        # The caption panel, a shade lighter, with a slanted left edge
+        if lines:
+            polygon(img, [(cap_x + slant, by), (W, by), (W, by + body_h), (cap_x - slant, by + body_h)],
+                    (255, 255, 255, 14))
+            polygon(img, [(cap_x + slant, by + 12), (cap_x + slant + 2, by + 12), (cap_x - slant + 14, by + body_h - 12),
+                          (cap_x - slant + 12, by + body_h - 12)], (255, 255, 255, 50))
+            mid = cap_x + slant / 2 + (W - cap_x - slant / 2) / 2
+            row_h = 32
+            y0 = by + body_h / 2 - row_h * (len(lines) - 1) / 2
+            space = text_w(f_cap, ' ')
+            for i, ln in enumerate(lines):
+                lx = mid - line_w(ln) / 2
+                for word, hl in ln:
+                    text_vcenter(img, lx, y0 + i * row_h, word, f_cap, th.accent2 if hl else th.text)
+                    lx += text_w(f_cap, word) + space
+        if tab is not None:
+            img.alpha_composite(tab, (0, int(by - tab.height)))
+        if car is not None:
+            self.car_on_top(img, car, W - 10 - car.width / 2, by + sink)
+        return img
+
+    def _caption_tokens(self, text, me):
+        """[(WORD, highlighted)] of a focus caption. Words between asterisks are highlighted; a caption without
+        any highlights another driver's TV name or surname when it has one."""
+        tokens, on = [], False
+        for raw in text.upper().split():
+            starts, ends = raw.startswith('*'), raw.endswith('*') and raw != '*'
+            word = raw.strip('*')
+            if starts:
+                on = True
+            if word:
+                tokens.append((word, on))
+            if ends or (raw == '*' and not starts):
+                on = False
+        if tokens and not any(h for _, h in tokens):
+            names = set()
+            for n in self.race.drivers:
+                if n != me:
+                    mm = self.meta(n)
+                    names.add(mm['short'].upper())
+                    if mm['display'].split():
+                        names.add(mm['display'].split()[-1].upper())
+            tokens = [(w, w.strip(".,;:!?'’").removesuffix("'S").removesuffix("’S") in names) for w, _ in tokens]
+        return tokens
+
+    @staticmethod
+    def _caption_lines(tokens, f, one_line_w):
+        """The caption on one line when it fits in one_line_w, else split in two where the longer line is shortest."""
+        if not tokens:
+            return []
+        width = lambda ws: text_w(f, ' '.join(w for w, _ in ws))
+        if len(tokens) == 1 or width(tokens) <= one_line_w:
+            return [tokens]
+        k = min(range(1, len(tokens)), key=lambda i: max(width(tokens[:i]), width(tokens[i:])))
+        return [tokens[:k], tokens[k:]]
+
     BATTLE_CARS = True  # cars standing on the battle card's ends
 
     @staticmethod
@@ -1991,7 +2112,11 @@ class Templates:
         badge = self.badge(name, 22)
         pos_w = 38
         name_x = pos_w + 12 + (badge.width + 8 if badge is not None else 0)
-        W = int(max(name_x + text_w(f_name, label) + 16, 200))
+        # The final time has three decimals (33.859), wider than the ticking one: room for it from the start
+        f_label, f_time = font(20, 'semibold_cond'), font(34, 'bold')
+        final = f"{d.get('stationary', 0):.3f}"
+        W = int(max(name_x + text_w(f_name, label) + 16, 14 + text_w(f_label, 'PIT STOP') + 24 + text_w(f_time, final) + 14,
+                    200))
         sp = self.sponsor('partner')
         strip_h = 30 if sp else 0
         H = head_h + body_h + strip_h
@@ -2008,8 +2133,8 @@ class Templates:
         round_rect(img, (0, head_h - 3, W, head_h), 0, self.driver_color(name))
         # IN PIT and the time
         cy = head_h + body_h / 2
-        text_vcenter(img, 14, cy, 'PIT STOP' if done else 'IN PIT', font(20, 'semibold_cond'), th.muted)
-        text_vcenter(img, W - 14, cy, f"{secs:.1f}", font(34, 'bold'), th.green if done else th.text, 'r')
+        text_vcenter(img, 14, cy, 'PIT STOP' if done else 'IN PIT', f_label, th.muted)
+        text_vcenter(img, W - 14, cy, final if done else f"{secs:.1f}", f_time, th.green if done else th.text, 'r')
         if sp:
             sname, logo = sp
             sy = head_h + body_h

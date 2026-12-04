@@ -9,11 +9,11 @@
     "name": "Mini Challenge",
     "short_name": "RCV",
     "season": "Season 15",
-    "round": "Round 6",
-    "event_name": "Oulton Park",
+    "round": "Round 7",
+    "event_name": "Londrina",
     "logo": "Graphics/Logos/RCVWhite.png",
     "logo_tint_white": false,
-    "event_flag": "Graphics/Flags/GB.png"
+    "event_flag": "Graphics/Flags/BRA.png"
   },
   "theme": {
     "accent": "#E10600",
@@ -141,7 +141,7 @@
       "display": "ATI Boy",
       "short": "ATIBOY",
       "number": "420",
-      "country": "NLD",
+      "country": "NED",
       "team": "Cheech and Chong",
       "make": "Mini",
       "color": "#48824d",
@@ -208,7 +208,7 @@
       "short": "NORTJE",
       "number": "64",
       "country": "RSA",
-      "team": "Back to the Future",
+      "team": "C64",
       "make": "Mini",
       "color": "#bcac96",
       "car_image": "D:/SteamLibrary/steamapps/common/Automobilista 2/Vehicles/Textures/CustomLiveries/Overrides/mini_cooper/dnf_clinton_nortje_68/preview.dds",
@@ -240,16 +240,16 @@
       "display": "Lucas Degen",
       "short": "DEGEN",
       "number": "28",
-      "country": "NLD",
+      "country": "NED",
       "team": "F1 Podcast",
       "make": "MINI",
       "color": "#008000",
       "car_image": "D:/SteamLibrary/steamapps/common/Automobilista 2/Vehicles/Textures/CustomLiveries/Overrides/mini_cooper/rcv_degen_64/preview.dds",
-      "logo": "Graphics/Logos/mini.png"
+      "logo": "C:/Users/DANIE/Downloads/unnamed.jpg"
     },
     "[RCV]muzzer82": {
       "display": "Muzzer",
-      "short": "MURRAY",
+      "short": "MUZZER",
       "number": "5",
       "country": "GBR",
       "team": "Rick and Morty",
@@ -352,8 +352,8 @@
       "country": "GBR",
       "team": "Mulch",
       "make": "MINI",
-      "color": "",
-      "car_image": "",
+      "color": "#1b6103",
+      "car_image": "Graphics/CarPreviews/Kenevo_Mini.dds",
       "logo": "Graphics/Logos/Mulch2.png"
     },
     "[RCV]RayFin [MINI Cooper JCW] DNS: clinton.nortje": {
@@ -442,6 +442,12 @@
     },
     "Larry McReynolds": {
       "bio": "Championship-winning NASCAR crew chief and technical race analyst."
+    },
+    "Martin Haven": {
+      "bio": "British motorsport sports broadcaster. Lead commentator for the FIA World Endurance Championship."
+    },
+    "Anthony Davidson": {
+      "bio": "Former F1 driver, 2014 World Endurance Champion. Commentator for Sky Sports F1 and WEC."
     }
   },
   "commentator_photo": "Graphics/Logos/Mike-Joy-Larry-McReynolds-Darrell-Waltrip.jpg",

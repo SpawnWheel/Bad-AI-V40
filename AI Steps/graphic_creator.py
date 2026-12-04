@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import racefiles  # noqa: E402
 from GraphicsOverlay import config as gcfg  # noqa: E402
 from GraphicsOverlay import creator  # noqa: E402
+from GraphicsOverlay import focus  # noqa: E402
 from GraphicsOverlay import race_data  # noqa: E402
 from GraphicsOverlay.renderer import OverlayRenderer  # noqa: E402
 
@@ -78,7 +79,7 @@ def main():
     api_key = os.environ.get("GEMINI_API_KEY")
     model = os.environ.get("GEMINI_MODEL_NAME", "gemini-4-hydrogen")
     thinking = os.environ.get("GEMINI_THINKING_LEVEL", "MEDIUM")
-    raw_entries, source, driver_info = None, 'ai', {}
+    raw_entries, source, driver_info, focus_raw = None, 'ai', {}, []
 
     if api_key:
         print(f"Asking {model} (thinking {thinking}) to plan the graphics...")
@@ -101,7 +102,8 @@ def main():
                     print(f"The AI's reply was not valid JSON ({e}); asking again...")
             raw_entries = data.get('graphics', [])
             driver_info = data.get('driver_info') or {}
-            print(f"AI proposed {len(raw_entries)} graphics.")
+            focus_raw = data.get('focus') or []
+            print(f"AI proposed {len(raw_entries)} graphics and {len(focus_raw)} camera focus captions.")
         except Exception as e:
             print(f"AI step failed ({e}); using the rule-based plan instead.")
     else:
@@ -117,7 +119,13 @@ def main():
             print(f"Filled {changed} missing driver details from the race notes.")
 
     plan = creator.build_plan(project_path, cfg, race, raw_entries, source)
-    info = commentator_info(project_path, cfg, race, api_key, model, thinking)
+    # The words on the camera focus cards; a shot without one gets a caption from the race data
+    shots = focus.camera_shots(race)
+    plan['focus_captions'] = focus.resolve_captions(focus_raw, race, creator.NameResolver(cfg, race.drivers))
+    if shots:
+        print(f"Camera focus captions: {len(plan['focus_captions'])} of {len(shots)} shots from the AI "
+              "(the rest from the race data)")
+    info =commentator_info(project_path, cfg, race, api_key, model, thinking)
     if info:
         plan['commentator_info'] = info
     path = creator.save_plan(project_path, plan)
@@ -130,6 +138,10 @@ def main():
         who = g.get('driver', '')
         print(f"  {g['at']:>8}  {g['type']:<13} {who:<18} {g.get('title', '')}")
     print(f"\nBy type: {json.dumps(counts)}")
+    if plan['focus_captions']:
+        print("\nCamera focus captions:")
+        for c in plan['focus_captions']:
+            print(f"  {c['at']:>8}  {c['driver']:<18} {c['text']}")
     print(f"Saved to: {path}")
     print("Review it in Graphics Setup (Preview tab), then run Combine Video and Commentary.")
 
