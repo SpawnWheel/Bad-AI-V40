@@ -109,6 +109,20 @@ class Timing:
                                 'yel': rec.get('yel') or []})
         self.entries = entries
         self.recorded = bool(self.states)
+        self._drop_false_dnfs()
+
+    def _drop_false_dnfs(self):
+        """A DNF the car later drops was never a retirement: live AMS2 carried cars parked in the qualifying
+        garage into the race as retired, so half the Road Atlanta grid showed DNF until it moved off."""
+        last_running = {}
+        for i, st in enumerate(self.states):
+            for r in st['rows']:
+                if r.get('finish') != FINISH_DNF:
+                    last_running[r['name']] = i
+        for i, st in enumerate(self.states):
+            for r in st['rows']:
+                if r.get('finish') == FINISH_DNF and i < last_running.get(r['name'], -1):
+                    r['finish'] = 0
 
     def _apply_finish(self):
         """Once the winner has the flag the game's own order wobbles (the cool-down lap: at Cascavel the tower
