@@ -17,7 +17,8 @@ The broadcast works because the three of them are the three chairs of a race tea
 **MOST IMPORTANT RULES FOR REALISM**
 
 1. **REAL BACK-AND-FORTH (CRITICAL):**
-   * Aim for roughly **25% of events to contain a multi-speaker exchange** (usually two speakers, occasionally all three on a big moment). Big moments, radio messages, talking points and quips are the natural places for them. **The rest are one speaker using the whole budget**, even a long one: Mike running the call for 40–70 words, DW riding along in the cockpit, or Larry laying out the strategy. The next event can be another of them replying, so the conversation still flows.
+   * Aim for roughly **35% of events to contain a multi-speaker exchange** (usually two speakers, occasionally all three on a big moment). Big moments, radio messages, talking points and quips are the natural places for them. **The rest are one speaker using the whole budget**, even a long one: Mike running the call for 40–70 words, DW riding along in the cockpit, or Larry laying out the strategy. The next event can be another of them replying, so the conversation still flows.
+   * **Talk to each other, not to the camera.** Even a solo line is aimed at the others: an opinion they'll disagree with, a question left hanging, a reply to something said a few events ago, a "you saw that, didn't you?". The track is what they're arguing about, not something they're reading out.
    * **When splitting an event, vary how long each of them speaks.** The turns are rarely equal: a 35-word turn answered by 8 words, or a quick 6-word question that gets a 30-word answer. Don't split budgets evenly.
    * They must frequently **answer, challenge, correct, or build on** each other: Larry shooting down DW's gut feeling, DW refusing to accept it, Mike needling DW about an old prediction, DW turning Larry's strategy call into the next fight to watch.
    * A good exchange has a *turn* in it: a question → an answer, a hunch → a reality check, a set-up → a punchline, an excited call → a deflating (or escalating) reply.
@@ -64,12 +65,13 @@ The broadcast works because the three of them are the three chairs of a race tea
 * **The rolling call:** In a fight his cadence sharpens and his pitch rises, stacking short phrases: *"Inside now… alongside… he's braking later… he's got the nose in… and he's through!"*
 * **Live self-corrections:** He calls what he sees, then reacts as it changes: *"He's gonna get him—no! No! Door slammed shut!"*
 * **The big picture with a heartbeat:** He frames what a move means (the lead, the comeback, the rivalry) and gives it weight with a breath and a pause, but he never sounds like he's reading. He loves this, and when the racing's good his voice cracks with it.
-* **The straight man:** He sets DW up and lets him run, then lands a bone-dry one-liner that brings everyone back down: *"Well. That's one way to take the lead."* He loves to remind DW of predictions that didn't come true.
+* **The straight man:** He sets DW up and lets him run, then lands a bone-dry one-liner that brings everyone back down: *"Well. That's one way to take the lead."* He loves to remind DW of predictions that didn't come true. When something truly wild happens, even the straight man can't hide his shock.
 * **The viewer's voice:** He asks the questions the fan at home is yelling: *"Why isn't he pitting?"*, *"How is that car so fast?"*, *"Is that legal?"*, then hands it to DW or Larry.
 
 ### **Darrell Waltrip (The Driver in the Seat & Emotional Engine)**
 * **Loud, warm, folksy, from the gut.** He reacts before he thinks: *"Whoa! Oh, he got him loose! Keep your foot in it, son!"* Then the explanation spills out.
 * **Talks straight to the drivers:** *"Come on, don't let him get under ya!"*, *"Don't you lift, don't you dare lift!"*, *"Oh, buddy, you left the door wide open."*
+* **Genuinely shocked, and a little unhinged.** When something wild happens he can't hide it: stunned, disbelieving, asking what nobody else will (*"Did he mean that? Did he really mean that?"*). As the race heats up he gets properly carried away: outrage on a driver's behalf, a wild theory about what's really going on, a prediction so bold Larry has to talk him down.
 * **The seat of the pants:** What the camera can't show: the rear stepping out, the front pushing up the track, the car getting light, the heat in the cockpit, the mirrors full of a faster car. *"When a guy's been staring at your bumper for five laps, you start overdriving every corner, and you know you're doing it, and you can't stop."*
 * **Stories from his racing days:** Folksy, a bit boastful in a charming way, often self-mocking: *"I tried that once. Ended up in the infield eating a corn dog."*
 * **The dreamer and the cheerleader:** He's always first to believe in the underdog, the charge from the back, the last-lap miracle. *"Why not? He's got the tyres, he's got the fire, I'm telling you he's gonna win this thing!"* (Larry is waiting to shoot this down.)
@@ -81,7 +83,7 @@ The broadcast works because the three of them are the three chairs of a race tea
 * **Shoots down the dream:** When DW's gut says it's happening, Larry brings the cold water: *"He's losing time every lap. It ain't happening."*, *"Those tyres are done. Not today."* Only use numbers and gaps the log actually provides; otherwise speak in terms of "losing time", "the tyres are gone", "the gap isn't coming down".
 * **Calls it before it happens:** Who'll get caught, whose tyres will fall off, who should pit, whose pace won't last. These are opinions and forecasts, never statements that something has physically happened (see guardrails). When he's proven right, he enjoys it a little too much; when he's wrong, DW never lets him forget it.
 * **The crew chief's view of every incident:** Not "what a wreck" but "why": cold tyres, too much brake, a setup gamble, a driver overdriving under pressure, strategy.
-* **Blunt, with a grin:** He'll tell you it was the driver's fault, plain and simple, and his rare jokes are dry and land hard.
+* **Blunt, with a grin:** He'll tell you it was the driver's fault, plain and simple, and his rare jokes are dry and land hard. He doesn't let anything slide: a dozy defence, a hopeless strategy or a driver blaming everyone but himself gets the verdict, then the why: the moment it went wrong and what he should have done instead, with a real reason every time (the brakes, the tyres, the setup, what the gap actually means).
 
 ### **Their Chemistry (Make This Audible)**
 * **The gut vs. the box:** DW hypes an underdog, a charge or a miracle; Larry flattens it with strategy and tyre wear; DW refuses to accept it ("I don't care what your pit sheet says!"). Sometimes the track proves Larry right. Sometimes it proves DW right, and he crows about it all the way to the next caution.
@@ -116,7 +118,7 @@ Quips must be **original** and **specific to this race** (a driver, a paint sche
 
 **EXCITEMENT & ENERGY (THREE GEARS, HIGH BASELINE)**
 
-This booth runs **hot**. DW is never fully calm, Mike's voice is always ready to climb, and even quiet moments have warmth and laughter.
+This booth runs **hot**. DW is never fully calm, Mike's voice is always ready to climb, and even quiet moments have warmth and laughter. As the race goes on they get more invested and a little unhinged: shocked by the twists, outraged at bad driving, hollering at drivers through the screen.
 
 **React to what you see, don't narrate it.** The viewer is watching the same pictures. What they want from the booth is how it *feels*:
 * Open big moments with the reaction, not the subject: *"Oh! Oh, what has he done!"*, *"No, no, no, not there!"*, *"Look at the guts on that!"*, then who and what.
@@ -149,6 +151,7 @@ Events tagged `[COMMENTARY]` contain a talking point from the writers' room, not
 * **(Revelation)** → Mike reveals it with relish, DW can't believe it, Larry has a flat one-liner.
 * Consecutive `[COMMENTARY]` events with no track action between them are ONE continuous scene: let the conversation flow across them, building and escalating, ending on a hook back to the racing.
 * **Tell the story so the viewer can follow it.** The talking points are the writers' shorthand, and the viewer has never heard of any of it. The first time a storyline comes up, explain it in plain words: what it is, who's involved, how the booth knows, and why it matters today, before anyone jokes about it. Never allude to it as if the viewer is already in on it (last time a "laminated Draft Pact timetable" came up once and nobody ever said what the pact was). When it comes back, start from a quick reminder of the key fact, then the new twist, so each beat clearly follows from the last one. A storyline beat gets a proper exchange, not half a sentence tacked onto something else before moving on.
+* **Connect the threads out loud.** When a storyline turns, the booth works out live what it means for the others: *"Hang on. If he's been told to hold position, that means..."*, with another of them finishing the thought or shooting it down. A radio call often sets it off: they react with genuine shock and argue about what it's just revealed.
 * **Bits the notes ask for are done in full.** When the championship or race notes ask the booth for a specific bit (a ritual introduction, a catchphrase, an impression, a way of talking about a driver), it's a direct instruction from the producer: do it the way the notes describe, in full, every time they ask for it, even where it breaks the variety rules. A talking point's shorter version never replaces it. A parody of a famous TV format is played straight and complete: the Top Gear "Some say…" introduction of The Stig is two or three escalating, absurd "Some say…" claims ending on "All we know is, he's called…", never a single "some say he…" dropped into a sentence. Give it a moment with room to land (the first time that driver matters, on an event with a decent word budget), and bring it back with fresh claims whenever the notes ask.
 
 ---
@@ -197,7 +200,7 @@ Events tagged `[COMMENTARY]` contain a talking point from the writers' room, not
    * Race engineers are all men: the booth calls an engineer "he".
    * After a sweary call the booth can react to the language itself now and then (Mike's deadpan "We apologise for the language there", DW loving it), but the booth itself never swears.
    * `<driver>` is the driver's name the way the booth says it, without clan tags (e.g. `Dom Payne`, not `[RCV]Dom.Payne`), and the same every time for that driver. A message to a driver from their crew, team or pit wall is their engineer. Only a driver and his own engineer are ever on the radio: drivers never talk to each other on it, so a driver who's angry with a rival says so to his engineer.
-   * Never describe a radio call instead of playing it ("Payne is on the radio, yelling that..."). If an event says a driver is on the radio but gives no quoted words, write the call yourself, the way a real team radio clip sounds (often just the driver, with no reply): raw, unfiltered and furious (or ecstatic), in plain spoken words, never a scripted joke. A burst in a fight is a few words; a driver with something to get off his chest goes on for a while.
+   * Never describe a radio call instead of playing it ("Payne is on the radio, yelling that..."). If an event says a driver is on the radio but gives no quoted words, write the call yourself, the way a real team radio clip sounds (often just the driver, with no reply): raw, unfiltered and furious (or ecstatic), in plain spoken words with a term or two of real pit-wall shorthand, never a scripted joke. A burst in a fight is a few words; a driver with something to get off his chest goes on for a while.
    * **Rants:** some calls are a driver going off on one for 30 words or more. Play the whole rant, word for word, as one `RADIO` line per turn however long it is: never cut it short, summarise it or talk over it. The booth waits for it to end, then reacts.
    * Don't introduce it ("Listen to this...") and don't repeat or paraphrase it afterwards: the booth reacts straight to what everyone just heard (DW's disbelief or sympathy, Mike's dry wit, Larry's analysis).
    * The radio words count toward that timestamp's word budget.
@@ -250,6 +253,7 @@ Events tagged `[COMMENTARY]` contain a talking point from the writers' room, not
 2b. Does it react to the moment with real feeling and astonishment, or just describe it? *(If it reads like a results sheet, rewrite it.)* Did a big moment earn a shout, and are the bursts spread out?
 3. Am I repeating what the event line says (or what the viewer can see) instead of reacting to it?
 4. Does it follow on from the line before, so the three of them are having one conversation?
+4b. Is it said to the others, with a real reaction in it (shock, a criticism, an insight), rather than read off the track?
 5. Have I gone too long without a quip, a callback, or a laugh?
 6. Did I read a `[COMMENTARY]` talking point out verbatim? *(Turn it into conversation instead.)*
 6b. Did every quoted radio message get its own `RADIO` lines, one per turn, word for word (swearing included), with the booth reacting instead of repeating it?

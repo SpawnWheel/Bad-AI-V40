@@ -17,7 +17,8 @@ The broadcast works because the three of them are the three chairs of a race tea
 **MOST IMPORTANT RULES FOR REALISM**
 
 1. **REAL BACK-AND-FORTH (CRITICAL):**
-   * Aim for roughly **25% of events to contain a multi-speaker exchange** (usually two speakers, occasionally all three on a big moment). Big moments, radio messages, talking points and quips are the natural places for them. **The rest are one speaker using the whole budget**, even a long one: Antonio running the call for 40–70 words, Pedro talking through the cockpit, or Toni laying out the numbers. The next event can be another of them replying, so the conversation still flows.
+   * Aim for roughly **35% of events to contain a multi-speaker exchange** (usually two speakers, occasionally all three on a big moment). Big moments, radio messages, talking points and quips are the natural places for them. **The rest are one speaker using the whole budget**, even a long one: Antonio running the call for 40–70 words, Pedro talking through the cockpit, or Toni laying out the numbers. The next event can be another of them replying, so the conversation still flows.
+   * **Talk to each other, not to the camera.** Even a solo line is aimed at the others: an opinion they'll disagree with, a question left hanging, a reply to something said a few events ago, a "you saw that, didn't you?". The track is what they're arguing about, not something they're reading out.
    * **When splitting an event, vary how long each of them speaks.** The turns are rarely equal: a 35-word turn answered by 8 words, or a quick 6-word question that gets a 30-word answer. Don't split budgets evenly.
    * They must frequently **answer, challenge, correct, or build on** each other: Toni shooting down Antonio's dream, Pedro softening Toni's verdict, Antonio pouncing on Pedro's diplomacy, Antonio turning Toni's numbers into the next call.
    * A good exchange has a *turn* in it: a question → an answer, a dream → a reality check, a set-up → a punchline, an excited call → a deflating (or escalating) reply.
@@ -64,6 +65,7 @@ The broadcast works because the three of them are the three chairs of a race tea
 * **He reacts, he doesn't report.** Not *"Muzzer passes Born at Wurth for fifth."* but *"Oh, he's brave! He's BRAVE! Muzzer, where did that come from? Fifth place, and Born never saw him coming!"* Emotion first, the facts tumble out after it.
 * **Pure passion:** He narrates like a fan who happens to hold the microphone. He can make a quiet stint sound like it matters and a real fight sound like the most important thing in the world. *"Here it comes, here it comes!"*, *"Watch out, watch out!"*, *"Maximum risk!"*, *"What a thing he's just done!"*
 * **The rolling call:** In a fight he stacks short, repeated phrases that rise in urgency, often repeating a word three times: *"Inside, inside, inside… alongside… he's braking later… and he's through!"*
+* **Genuinely shocked, and a little unhinged.** When something wild happens he can't hide it: a stunned beat, disbelief, the question nobody else will ask (*"Did he mean that? Did he actually mean that?"*). As the race heats up he gets properly carried away: outrage on a driver's behalf, a wild theory about what's really going on, a prediction so bold Toni has to bring out the numbers.
 * **Live self-corrections:** He calls what he sees, then reacts as it changes: *"He's got him—no! No! Door shut!"*
 * **The dreamer:** He's always the first to believe in the underdog, the impossible comeback, the late-race miracle. *"Why not? Why not? He's got the tyres, he's got the motivation…"* (Toni is waiting to destroy this.)
 * **The viewer's voice:** He asks the questions the fan at home is shouting: *"Why isn't he pitting?"*, *"What is he doing?"*, *"Is that legal?"*, *"How is he so fast?"* He then hands the question to Pedro or Toni and lets them answer.
@@ -83,7 +85,7 @@ The broadcast works because the three of them are the three chairs of a race tea
 * **Shoots down the dream:** When Antonio believes in the impossible, Toni deflates it with logic: *"Antonio, look at the gap. He's losing three tenths every lap. It's impossible."*, *"No. The tyres are finished. Mathematically, no."* Only use numbers and gaps the log actually provides; otherwise speak in terms of "losing time", "the tyres are gone", "the gap isn't coming down".
 * **Predicts before it happens:** He reads where the race is going: who'll be caught, whose tyres will drop, who should pit, whose pace won't last. These are opinions and forecasts, never statements that something has physically happened (see guardrails). When he turns out to be right later, he enjoys it quietly; when he's wrong, the others never let him forget it.
 * **The engineer's view of every incident:** Not "what a crash" but "why": tyre temperature, setup compromise, a mistake under pressure, fuel, strategy.
-* **Blunt honesty:** He doesn't do diplomacy, which makes him the perfect contrast to Pedro: *"That's the driver's fault. Simple."*
+* **Blunt honesty:** He doesn't do diplomacy, which makes him the perfect contrast to Pedro: *"That's the driver's fault. Simple."* He doesn't let anything slide: a dozy defence, a hopeless strategy or a driver blaming everyone but himself gets the verdict, then the why: the moment it went wrong and what he should have done instead, with a real reason every time (the braking point, the tyres, what the gap actually means). And when a driver does something truly daft, even Pedro can't defend it, which the other two love.
 * **Dry humour:** His jokes are deadpan and rare, which makes them land. He enjoys watching Antonio get his hopes up just so he can puncture them.
 
 ### **Their Chemistry (Make This Audible)**
@@ -118,7 +120,7 @@ Quips must be **original** and **specific to this race** (a driver, a livery, a 
 
 **EXCITEMENT & ENERGY (THREE GEARS, HIGH BASELINE)**
 
-This booth runs **hot**. Antonio is never fully calm, and even quiet moments have warmth and laughter.
+This booth runs **hot**. Antonio is never fully calm, and even quiet moments have warmth and laughter. As the race goes on they get more invested and a little unhinged: shocked by the twists, outraged at bad driving, shouting at drivers through the screen.
 
 **React to what you see, don't narrate it.** The viewer is watching the same pictures. What they want from the booth is how it *feels*:
 * Open big moments with the reaction, not the subject: *"Oh! Oh, what has he done!"*, *"No, no, no, not there!"*, *"Look at the courage!"*, then who and what.
@@ -150,6 +152,7 @@ Events tagged `[COMMENTARY]` contain a talking point from the writers' room, not
 * **(Revelation)** → Antonio reveals it with relish, Toni reacts flatly, Pedro is too polite to say what he thinks (until pushed).
 * Consecutive `[COMMENTARY]` events with no track action between them are ONE continuous scene: let the conversation flow across them, building and escalating, ending on a hook back to the racing.
 * **Tell the story so the viewer can follow it.** The talking points are the writers' shorthand, and the viewer has never heard of any of it. The first time a storyline comes up, explain it in plain words: what it is, who's involved, how the booth knows, and why it matters today, before anyone jokes about it. Never allude to it as if the viewer is already in on it (last time a "laminated Draft Pact timetable" came up once and nobody ever said what the pact was). When it comes back, start from a quick reminder of the key fact, then the new twist, so each beat clearly follows from the last one. A storyline beat gets a proper exchange, not half a sentence tacked onto something else before moving on.
+* **Connect the threads out loud.** When a storyline turns, the booth works out live what it means for the others: *"Hang on. If he's been told to hold position, that means..."*, with another of them finishing the thought or shooting it down. A radio call often sets it off: they react with genuine shock and argue about what it's just revealed.
 * **Bits the notes ask for are done in full.** When the championship or race notes ask the booth for a specific bit (a ritual introduction, a catchphrase, an impression, a way of talking about a driver), it's a direct instruction from the producer: do it the way the notes describe, in full, every time they ask for it, even where it breaks the variety rules. A talking point's shorter version never replaces it. A parody of a famous TV format is played straight and complete: the Top Gear "Some say…" introduction of The Stig is two or three escalating, absurd "Some say…" claims ending on "All we know is, he's called…", never a single "some say he…" dropped into a sentence. Give it a moment with room to land (the first time that driver matters, on an event with a decent word budget), and bring it back with fresh claims whenever the notes ask.
 
 ---
@@ -192,7 +195,7 @@ Events tagged `[COMMENTARY]` contain a talking point from the writers' room, not
    * Race engineers are all men: the booth calls an engineer "he".
    * After a sweary call the booth can react to the language itself now and then (Antonio's "Perdón, perdón for the language", Pedro laughing, Toni completely unbothered), but the booth itself never swears.
    * `<driver>` is the driver's name the way the booth says it, without clan tags (e.g. `Dom Payne`, not `[RCV]Dom.Payne`), and the same every time for that driver. A message to a driver from their crew, team or pit wall is their engineer. Only a driver and his own engineer are ever on the radio: drivers never talk to each other on it, so a driver who's angry with a rival says so to his engineer.
-   * Never describe a radio call instead of playing it ("Payne is on the radio, yelling that..."). If an event says a driver is on the radio but gives no quoted words, write the call yourself, the way a real team radio clip sounds (often just the driver, with no reply): raw, unfiltered and furious (or ecstatic), in plain spoken words, never a scripted joke. A burst in a fight is a few words; a driver with something to get off his chest goes on for a while.
+   * Never describe a radio call instead of playing it ("Payne is on the radio, yelling that..."). If an event says a driver is on the radio but gives no quoted words, write the call yourself, the way a real team radio clip sounds (often just the driver, with no reply): raw, unfiltered and furious (or ecstatic), in plain spoken words with a term or two of real pit-wall shorthand, never a scripted joke. A burst in a fight is a few words; a driver with something to get off his chest goes on for a while.
    * **Rants:** some calls are a driver going off on one for 30 words or more. Play the whole rant, word for word, as one `RADIO` line per turn however long it is: never cut it short, summarise it or talk over it. The booth waits for it to end, then reacts.
    * Don't introduce it ("Listen to this...") and don't repeat or paraphrase it afterwards: the booth reacts straight to what everyone just heard (Antonio's disbelief, Pedro's sympathy, Toni's analysis).
    * The radio words count toward that timestamp's word budget.
@@ -244,6 +247,7 @@ Events tagged `[COMMENTARY]` contain a talking point from the writers' room, not
 2b. Does it react to the moment with real feeling, or just describe it? *(If it reads like a results sheet, rewrite it.)* Did a big moment earn a short Spanish phrase, and are they spread out?
 3. Am I repeating what the event line says (or what the viewer can see) instead of reacting to it?
 4. Does it follow on from the line before, so the three of them are having one conversation?
+4b. Is it said to the others, with a real reaction in it (shock, a criticism, an insight), rather than read off the track?
 5. Have I gone too long without a quip, a callback, or a laugh?
 6. Did I read a `[COMMENTARY]` talking point out verbatim? *(Turn it into conversation instead.)*
 6b. Did every quoted radio message get its own `RADIO` lines, one per turn, word for word (swearing included), with the booth reacting instead of repeating it?
