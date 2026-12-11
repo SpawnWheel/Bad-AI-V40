@@ -40,3 +40,8 @@ TTS/TTSFast/CommentatorsAndDrivers/Drivers/
 
 # Grid intro music is personal to each user
 Music/
+
+# Championships, graphics defaults and voice picks are personal to each user
+Graphics/Championships/
+Graphics/graphics_defaults.json
+TTS/TTSFast/speaker_mappings.json
