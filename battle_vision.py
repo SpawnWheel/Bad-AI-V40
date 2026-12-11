@@ -23,7 +23,7 @@ HISTORY_SEC = 12.0
 WATCH_METRES = 40.0    # pairs further apart than this are forgotten
 BRAKING_DECEL = 4.0    # m/s per second of slowing that counts as braking
 START_BATTLE_DELAY = 10.0  # battles are logged from this long after the green flag (the opening lap included)
-START_REPORT_AT = 25.0     # seconds after the green flag for the "who gained/lost at the start" report
+START_REPORT_AT = 120.0    # seconds after the green flag for the "who gained/lost at the start" report
 STRAIGHT_SHARE = 0.85  # this share of the car's top speed (so far this race) counts as a straight
 
 
