@@ -9,11 +9,11 @@
     "name": "Caterham Academy",
     "short_name": "RCV",
     "season": "Season 15",
-    "round": "Round 7",
-    "event_name": "Londrina",
+    "round": "Round 8",
+    "event_name": "Road Atlanta",
     "logo": "Graphics/Logos/RCVWhite.png",
     "logo_tint_white": false,
-    "event_flag": "Graphics/Flags/BRA.png"
+    "event_flag": "Graphics/Flags/USA.png"
   },
   "theme": {
     "accent": "#E10600",
@@ -105,6 +105,7 @@
     "pit_stops": true,
     "gap_tracker": true,
     "radio": true,
+    "focus": true,
     "chequered": true,
     "results": true,
     "stewards": true,

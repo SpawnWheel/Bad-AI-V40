@@ -733,6 +733,10 @@ class AMS2EventLogger:
             self.last_session_state = self.data.mSessionState
             self.checkered_flag_shown = False
             self.finished_participants.clear()
+            # Live, the logger sees qualifying first: cars parked in the garage there were assumed retired
+            # and carried into the race, so half the Road Atlanta grid showed DNF on the timing tower
+            self.assumed_retired_participants.clear()
+            self.last_movement_time.clear()
             self.vision.reset()
             self.green_flag_time = None
             self.start_reported = False
@@ -959,8 +963,12 @@ class AMS2EventLogger:
                 total_dist = laps_completed * track_length + dist
                 self._record_distance_history(name, sim_now, total_dist)
 
-                # Retirement by lack of movement (2 mins)
-                if speed < 2.0:
+                # Retirement by lack of movement (2 mins), counted only once the race is green: cars sit
+                # still in the garage, on the grid and through the countdown
+                if not (self.data.mSessionState == 5 and self.green_flag_fired):
+                    self.last_movement_time.pop(name, None)
+                    self.assumed_retired_participants.discard(name)
+                elif speed < 2.0:
                     if name not in getattr(self, 'last_movement_time', {}):
                         if not hasattr(self, 'last_movement_time'): self.last_movement_time = {}
                         self.last_movement_time[name] = sim_now

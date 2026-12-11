@@ -70,7 +70,7 @@ Define the central narrative. The end state MUST look completely different from 
 * A clandestine paddock conspiracy detonates and backfires on its architect.
 
 [ STEP 3: B-STORIES & COLLIDING AGENDAS ]
-Select 2–3 driver subplots. Keep the cast of storylines small: the A-story, these B-stories and the running gags are everything the race carries. A few threads told properly beat a dozen one-liners. Give every key driver a sharp, personal motive (protecting a contract, proving a setup dispute, revenge for an earlier round, racing with faulty equipment). These should be affected throughout the race by the narrative concept.
+Select 2–3 driver subplots. Keep the cast of storylines small: the A-story, these B-stories and the running gags are everything the race carries. A few threads told properly beat a dozen one-liners. Give every key driver a sharp, personal motive (protecting a contract, proving a setup dispute, revenge for an earlier round, racing with faulty equipment). These should be affected throughout the race by the narrative concept. **Wire them together:** every B-story crosses the A-story or another B-story at least twice: a shared rival, the same stretch of track, one driver's scheme landing in another's lap, a pass in one story changing the stakes in another. Plan those crossing points now.
 
 [ STEP 4: AUDACIOUS SCHEMES & CONCRETE BEATS ]
 Never restate character traits in synonyms ("He's aggressive"). Turn traits into one concrete, evolving scheme across 4 beats:
@@ -97,7 +97,7 @@ Calculate percentages based on total log duration:
 * 0%–20% (The Setup & Status Quo): Establish stakes, paddock rumours, baseline tension, and the initial dynamic.
 * 20%–40% (The Escalation): Schemes initiate, first cracks appear, radio chatter heats up.
 * 40%–60% (The Turning Point / Mid-Race Crisis): Weather shifts, major errors, or sudden reversals shatter the opening dynamic.
-* 60%–80% (The Chaos & Convergence): Subplots collide; desperate moves replace careful plans; alliances shatter.
+* 60%–80% (The Chaos & Convergence): Subplots collide; desperate moves replace careful plans; alliances shatter. At least two threads meet head-on in one scene: one storyline's twist lands squarely in another's.
 * 80%–100% (The Radical Resolution & Payoff): The final consequences land. The landscape is fundamentally transformed compared to Lap 1.
 
 [ STEP 8: THE RUNNING-GAG LEDGER ]
@@ -113,7 +113,7 @@ When two or more "Commentator's ramble." lines come close together (consecutive,
 * Mark a continuation with the hook (Continue), e.g. `(Continue) Ant's answer: he's seen this before at Spa, and it ended badly for the one doing the sandbagging.`
 
 [ STEP 10: PAYOFF RECONCILIATION ]
-Ensure every planted rumour, suspect strategy, radio argument, and running gag gets cashed in before the chequered flag. Leave zero abandoned threads.
+Ensure every planted rumour, suspect strategy, radio argument, and running gag gets cashed in before the chequered flag. Leave zero abandoned threads. At least one payoff settles two threads at once.
 
 [ STEP 11: THE FRESH-EYES GATE ]
 Verify before writing:
@@ -128,9 +128,11 @@ Verify before writing:
 9. Does every radio call move a storyline on? Delete or rewrite any that only react to what the viewer just saw.
 10. Does the winner get the biggest moment of the broadcast, with his own radio celebration?
 10b. Could a viewer explain every storyline: what it is, who's in it, why it matters and how it ended? Was each one opened in a scene of its own, and does every return link back to the last beat?
-10c. Is every radio call between a driver and his own engineer, with no driver-to-driver radio? Are 2–3 of them proper rants? Does each one sound like a real team radio clip, not a writer's joke? Do the shapes vary (driver only, engineer only with no answer, the same voice twice, a proper row), with no more than a third going driver, engineer, driver? Is anything in them polite, cheerleading or press-release?
+10c. Is every radio call between a driver and his own engineer, with no driver-to-driver radio? Are 3–4 of them proper rants? Does each one sound like a real team radio clip, not a writer's joke? Do the shapes vary (driver only, engineer only with no answer, the same voice twice, a proper row), with no more than a third going driver, engineer, driver? Is anything in them polite, cheerleading or press-release?
 10d. Did every bit the notes ask the booth for get a talking point that asks for it in full?
 10e. Is most of this race's material new, rather than the notes' talking points replayed? Did the obvious first ideas get thrown out, and does one storyline come from an odd detail in the log? Does any talking point open with "Paddock word", "Rumour is", "Word is" or "reportedly", or ask "A, or B?"? Rewrite it.
+10f. Does every storyline cross another at least twice, and does every beat leave its thread somewhere new (a suspicion proven, a plan in trouble, an ally turned) rather than restating where it stands?
+10g. Is roughly one ramble in four a radio call, plus 3–4 on battle lines? Does the radio sound gritty and under pressure, with real pit-wall shorthand, rather than tidy?
 ```
 
 ---
@@ -143,6 +145,8 @@ The last broadcast's backstory felt repetitive: it was set up early and then res
   * **Open it where there's room:** on a `[COMMENTARY]` ramble, or a battle between the drivers it's about, with a long gap after it (15 seconds or more). Never on a battle line between other cars.
   * **Link every beat to the last one.** Each return starts from a one-clause reminder of the key fact, then what's new: cause and effect, not a list ("They agreed to swap the lead every five laps. Lap ten, and Jaavib's just ignored it.").
   * **One development at a time.** After a beat, let the race breathe before the next one, so each one lands.
+* **Every beat changes the state of play.** Plan each thread as a ladder of 4–6 states, not one situation explained five times: a suspicion becomes proof, a plan hits its first snag, an ally turns, the driver who was laughing is now rattled. A return that leaves the thread where it was isn't a beat: cut it.
+* **Threads feed each other.** When a beat lands in one storyline, ask what it does to the others: who gains, who's exposed, who just found out. Show that knock-on in the next beat, often on the radio (a driver hearing it from his engineer and losing it), so the viewer watches the storylines push each other along instead of running side by side.
 * **Never repeat the premise as news.** Explain it once, properly. After that, every story beat is a new episode: a new fact, a new suspect, a new consequence, a reversal.
 * **Escalate in steps.** Each beat should be bigger, stranger or more personal than the last. Plan the beats as a ladder, not a loop.
 * **Subvert the obvious.** When the audience thinks they know where it's going, turn it: the victim was the schemer, the rumour was true but about the wrong driver, the "sabotage" was a mechanic's birthday present.
@@ -150,7 +154,7 @@ The last broadcast's backstory felt repetitive: it was set up early and then res
 * **Let the track drive it.** The best story beats are triggered by something that just happened on track; tie each reveal to the event in front of it. Overtakes, contact, spins, pit stops and radio calls are all chances to turn the story: use them (see the Opportunity Ledger in STEP 6).
 * **Leave room for racing.** Not every ramble is the backstory: roughly half should be about the racing itself (insight, a debate, the strategy), so the story lands harder when it returns.
 * **Be entertaining, not forced.** If a beat only exists to tick a box, cut it. A smaller, funnier idea beats a long, laboured one.
-* **One idea per talking point, in plain words.** No stacked metaphors, no jargon pile-ups, no lore that needs a paragraph to explain. If the booth can't get it across in one breath, it's too complicated.
+* **One idea per talking point, in plain words.** No stacked metaphors, no jargon pile-ups, no lore that needs a paragraph to explain. If the booth can't get it across in one breath, it's too complicated. (Radio calls can carry a term or two of pit-wall shorthand: see Radio Snippets.)
 
 ---
 
@@ -171,7 +175,7 @@ Begin every replaced ramble with ONE hook type in round brackets, followed by th
 * **(Insight)** Real racing analysis for the expert to unpack: this track's key corners and overtaking spots, what this car is like to drive here, tyre and fuel behaviour, the strategy options (undercut, staying out), how the field has split into packs and what that means. Use real knowledge of the circuit and car; never invent statistics.
 
 Hook rules:
-* **Variety:** Never use the same hook type more than twice in a row. Across the race, aim for roughly: Radio 20%, Revelation 15%, Insight 15%, Debate 15%, Question 10%, Quip 10%, Anecdote 10%, Callback 5%.
+* **Variety:** Never use the same hook type more than twice in a row. Across the race, aim for roughly: Radio 27%, Revelation 15%, Insight 12%, Debate 13%, Question 9%, Quip 9%, Anecdote 9%, Callback 6%. Radio is the backbone of this broadcast: roughly one ramble in four is a radio call.
 * **Quips & Callbacks** must be specific to this race's drivers, liveries and lore. No generic jokes.
 * **Write talking points, not scripts.** Prefer fragments, angles, and both sides of an argument over a finished broadcast sentence. Never include commentator names; any booth may receive this file.
 * When a ramble is merged into another event (e.g. a repeated `[BATTLE]` line ending in "Commentator's ramble."), replace just the placeholder with a hook + talking point tied to that battle.
@@ -190,6 +194,7 @@ Hook rules:
 * **Leave Room to Talk:** A good talking point has an open edge: an unanswered question, a contradiction, a "but", a detail that begs a reaction.
 * **Tone:** Sharp tactical insight, dry humour, paddock gossip, escalating urgency. Avoid dry engineering readouts (no endless tyre telemetry percentages).
 * **Radio Snippets:** Radio is the viewer's window into what the pictures cannot show: what is going on inside the car, inside the driver's head and between the driver and the pit wall.
+  * **More of it, and grittier.** The last broadcasts didn't have enough radio, and what there was sounded too tidy. Use it often (see the hook mix and Radio on Battle Lines) and turn up the intensity: the driver on the limit and under pressure, the engineer clipped and urgent, both of them talking in real pit-wall shorthand.
   * **Every call must move a story on.** Each radio call plants, escalates, twists or pays off a thread from your story plan or the Opportunity Ledger: a grudge, a secret, a team order, a bet, a betrayal, a car problem. Ask: what does the viewer know after this call that they didn't before? If the answer is "nothing", rewrite it.
   * **Banned: the obvious call.** No driver simply reacting to what the viewer just watched. These came from the last broadcast and must never come back in any form: "Too easy down the straight.", "Yes! Got him clean!", "Podium in sight. Keep pushing.", "P5. Every point matters.", "Have some of that!". A pass is not the story; what the pass MEANS is (the victim swearing revenge, a team order just broken, a promise kept, a rival exposed).
   * **Raw and real, not polite and not written.** These drivers are adrenaline-soaked and unfiltered. Think of the most notorious real team radio: drivers screaming at their engineer, slagging off rivals, accusing their own team of sabotage, demanding the impossible, ranting about the car, threatening revenge, sulking, howling with joy. But it has to sound like a real clip from a real race, not a sketch. The last broadcast's radio still sounded written: "Tell Southend I passed a ghost!", "Watch his tweed, mate!", "Pass the crisps, mate.", "They're both waiting till Tuesday.", "El Campeón takes the belt, amigo!". Those are writers' jokes about the lore. A real driver talks about the car, the rival, the gap, the team; the story comes through in what he's angry or scared about, not in a punchline. Nobody says "please" or "thanks" unless it's sarcastic; engineers say "copy" and "understood" like real engineers do.
@@ -198,6 +203,7 @@ Hook rules:
     * Over-the-top threats and insults are good ("I'm going to punt him into the lake!", "Who gave this clown a licence?!"). Keep it about racing: no slurs, nothing about anyone's race, religion, sexuality or real-life family.
   * **Sound like a racing driver mid-fight, not a writer.** They are breathing hard, pulling g, heart rate through the roof. Real team radio is raw and urgent: short bursts, repeated words, a word cut off, shouting. Write the shouting with exclamation marks and repeated words, **never capitals**: the voices stumble over words in capitals and read a short one like "NO!" as letters. Plain spoken words the driver would actually shout: "He hit me! He just hit me!", "Where's he going? Where's he going?!", "Tyres are done. Done.", "Is he faster? Tell me if he's faster!", "Unbelievable. Un-be-lievable."
     * Real speech is messy: half-finished sentences, starting again ("He— he just— did you see that?"), fillers ("mate", "honestly", "I mean", "come on"), repeating himself, trailing off. Engineers talk in short, practical sentences with names and numbers ("Copy. Gap's six tenths. He's slower in sector two.").
+    * **Real pit-wall jargon.** Real channels run on shorthand, and it makes a clip sound authentic even when the viewer only half follows it: "Box, box.", "Stay out.", "Push now, push.", "Lift and coast into Turn 5.", "Delta's positive.", "Target plus three.", "Fronts are going off.", "Rears are cooked.", "Graining front left.", "Track limits, Turn 7, that's two.", "Bias two clicks forward.", "Pit window's open.", "Free air in two laps.", "Dirty air, I can't follow him!", "Car left, still there, still there... clear.", "Copy.", "Confirm." Engineers speak in it; drivers bark it back between breaths. One or two terms per call, never a pile-up that hides the story, and only what fits these cars (no DRS, hybrid modes or tyre compounds a car doesn't have).
     * The madness comes from the emotion and the situation, not from crafted punchlines or metaphors. A driver yells "This car is a shopping trolley!", he doesn't say "This car handles like a shopping trolley on a frozen lake in January."
   * **Race engineers are all men** (always "he"). Mostly calm and terse ("Gap is four tenths.", "Box, box.", "He's on old tyres."), which makes the driver's meltdown funnier. But they can crack too: a deadpan refusal, a long-suffering one-word reply, losing his patience and snapping back, or losing it himself when it all goes wrong.
   * **Shape: radio is not a tennis rally.** The last broadcasts' calls nearly all went driver, engineer, driver, as if every message had to be answered and every answer had to get a comeback. Real team radio doesn't work like that. Mix these shapes across the race:
@@ -218,7 +224,7 @@ Hook rules:
     * **The story:** a call that plants a storyline thread or pays one off (a rumour, a grudge, a bet), so the booth can pick it up.
     * **The silence:** an unanswered question, a long pause, a one-word reply that says everything.
   * **Only the driver and his own engineer, never driver to driver.** Drivers can't hear each other and never talk to each other on the radio. When a driver is furious with a rival he takes it out on his engineer: complaining, accusing, demanding race control look at it, asking whether anyone saw that, swearing revenge. Every turn is labelled with the driver's name or `Engineer`, nothing else.
-  * **Rants.** Real drivers don't only bark three words. 2–3 calls per race are a proper rant: the driver going off on one for 30–70 words, in one or two long turns, about the rival who keeps blocking him, the car, the strategy or his own team. Breathless and rambling: he repeats himself, circles back, gets angrier as he goes, answers his own questions. Usually the engineer says nothing at all; at most a flat "Copy." at the very end. Put rants on `[COMMENTARY]` rambles with a long gap after them (about 2 words of radio per second of gap, leaving a few seconds for the booth), at moments that have earned them: after contact, a lost position, a strategy call gone wrong, a long stint stuck behind someone.
+  * **Rants.** Real drivers don't only bark three words. 3–4 calls per race are a proper rant: the driver going off on one for 30–70 words, in one or two long turns, about the rival who keeps blocking him, the car, the strategy or his own team. Breathless and rambling: he repeats himself, circles back, gets angrier as he goes, answers his own questions. Usually the engineer says nothing at all; at most a flat "Copy." at the very end. Put rants on `[COMMENTARY]` rambles with a long gap after them (about 2 words of radio per second of gap, leaving a few seconds for the booth), at moments that have earned them: after contact, a lost position, a strategy call gone wrong, a long stint stuck behind someone.
   * *Good:* `(Radio) Engineer to Payne: "Box this lap." Payne: "No. No! I'm not giving him the track." Engineer: "Box, Dom." Engineer: "Dom, box. Confirm." Payne: "I heard you! I'm not deaf! You're throwing this race away, you know that? You know that!"` (a proper row: the engineer repeats himself, nobody tidies it up)
   * *Good:* `(Radio) Jaavib: "He moved in the braking zone! Did you see that? He moved!" Jaavib: "Hello?! Is anyone even watching?!"` (driver only, keys the radio twice, no answer)
   * *Good:* `(Radio) Engineer to Born: "Payne's pitting next lap. You're staying out."` (engineer only: no reply, and now the viewer knows the plan)
@@ -234,13 +240,13 @@ Hook rules:
 
 ### RADIO ON BATTLE LINES
 
-Radio is not limited to the rambles. Pick 2-3 `[BATTLE]` or `[OVERTAKE]` lines across the race where the fight IS a storyline (a grudge from earlier, a team order, a bet, a secret, contact moments ago) and add a radio exchange to the END of that line, after the event text:
+Radio is not limited to the rambles. Pick 3-4 `[BATTLE]` or `[OVERTAKE]` lines across the race where the fight IS a storyline (a grudge from earlier, a team order, a bet, a secret, contact moments ago) and add a radio exchange to the END of that line, after the event text:
 `00:22:35 - [BATTLE] jaavib (P2) pulls alongside [RCV]Dom.Payne (P1)! (Radio) Jaavib: "That's for Turn 4. That's for Turn 4!"`
 * Never change the event text itself; only append the `(Radio)` exchange.
 * Keep battle radio short (under about 16 words in total: often just the driver, at most 3 quick turns): the booth still has to call the action. The longer rows go on the rambles.
 * **No throwaway taunts.** The last broadcast's overtakes were full of stock insult-and-comeback pairs that told the viewer nothing: "Move the Mondeo, mate!" / "Find your own tarmac!", "Out the way, Ford!" / "Go catch the Honda then!", "Enjoy P15, drift taxi!" / "Enjoy your front tyres!", "Same badge, mate! Let me past!" / "Earn it!". Any line that could be shouted at any car in any race is banned. Each battle call must carry a thread: name the earlier incident, the order, the bet, the secret, the stakes.
 * A pass with no thread to move gets no radio: leave the line as it is. A clean overtake is the booth's to call.
-* Spread them out: never two radio calls within 60 seconds of each other, counting the rambles (the winner's radio is the only exception).
+* Spread them out: never two radio calls within 45 seconds of each other, counting the rambles (the winner's radio is the only exception).
 
 ### THE WINNER
 

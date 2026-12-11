@@ -18,6 +18,10 @@ CAR_SINK = 26    # how far a car standing on a card comes down into it
 MAX_TEXT_W = 580  # widest a text card's lines run; longer text adds lines instead
 SPONSOR_TAB_H = 58  # sponsor tab on the top right of a card: taller than the label so the logo reads
 MAX_PASSED = 4  # most passed drivers one position-change card stacks
+# Cards drawn bigger than the camera focus card (88 px bar, 38 px surname) are scaled down to read at about its
+# size, so the pop-ups look like one set: readable without taking over the picture
+CARD_SCALE = {'driver_card': 0.8, 'stat': 0.8, 'last_laps': 0.8, 'movers': 0.8, 'gaps': 0.85, 'radio': 0.88,
+              'new_leader': 0.85, 'start_movers': 0.88}
 # How the gaps card fits its space, tried in turn: marker radius, links (shortest, growth per root second,
 # longest) and the most packs shown
 _L1, _L2, _L3, _L4, _L5 = (92, 32, 236), (72, 22, 172), (64, 15, 130), (60, 12, 112), (56, 10, 96)
@@ -691,6 +695,9 @@ class Templates:
         img = fn(g) if anim is None else fn(g, anim)
         if img is None:
             return None
+        k = CARD_SCALE.get(g['type'], 1.0)
+        if k != 1.0:
+            img = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.LANCZOS)
         return self.finish(img)
 
     # ------------------------------------------------------------------ starting grid (full screen)
@@ -1066,151 +1073,105 @@ class Templates:
         return victims[:MAX_PASSED]
 
     def card_overtake(self, g, swap=1.0):
-        """F1-style position change: boxed position numbers, and the overtaker's white row slides up over
-        each passed driver's dark row in turn. Gains and losses show in coloured chips at the end of the rows, and
-        each driver's team logo rides just right of their row, on the dark panel.
+        """Position change, in the camera focus card's look: the green title tab, the new position rolling up into
+        a team-colour block (from the place they started the move in), the
+        overtaker's flag, first name and number over the SURNAME and team, and a panel on the right with who they
+        passed. The car stands on the top right.
 
         swap 0..1 = before..after the pass (the renderer animates it)."""
         th = self.th
         name, d = g['driver'], g.get('data', {})
         victims = self.overtake_victims(g)
         pos = d.get('pos')
-        if not victims or not pos:
-            return self._overtake_single(g)
-        n = len(victims)
+        m = self.meta(name)
+        col = self.driver_color(name)
+        body_h, slant, pos_w, sink = 88, 14, 66, 12
         smooth = lambda p: p * p * (3 - 2 * p)
-        e = smooth(swap)
-        row_w, row_h, gap, pad, num_w = 440, (54 if n <= 2 else 46), 5, 10, 56
-        head_h = LABEL_H
-        rows_h = row_h * (n + 1) + gap * n
-        panel_h = pad * 2 + rows_h
-        zone = self.row_logo_zone([name] + victims, row_h - 14)
-        x0 = pad + num_w + 8
+        e = smooth(max(0.0, min(1.0, swap)))
+        parts = m['display'].split()
+        first, last = (' '.join(parts[:-1]), parts[-1]) if len(parts) > 1 else ('', m['display'])
+        last = last.upper()
+        f_first, f_num, f_team = font(20, 'semibold_cond'), font(16, 'bold_cond'), font(16, 'semibold_cond')
+        f_last = fit_font(last, 360, 38, 'bold_cond')
+        flag = self.flag_img(m.get('country'), 16)
+        num = f"#{m['number']}" if m.get('number') else ''
+        line1_w = (flag.width + 8 if flag is not None else 0) + (text_w(f_first, first) + 10 if first else 0) + (
+            text_w(f_num, num) if num else 0)
+        logo = self.badge(name, 20)
+        team = ellipsize((m.get('team') or '').upper(), f_team, 260) if m.get('team') else ''
+        team_w = (text_w(f_team, team) if team else 0) + ((8 if team else 0) + logo.width if logo is not None else 0)
+        name_w = max(line1_w, text_w(f_last, last), team_w, 120)
+        x0 = pos_w + slant + 16
+        cap_x = int(x0 + name_w + 24)
+        # The panel: PASSES / the passed drivers (flag and TV name in their colour) / where
+        f_small, f_vic = font(16, 'semibold_cond'), font(28, 'bold_cond')
+        shown = victims[:3]
+        vic = [(self.meta(v)['short'].upper(), self.flag_img(self.meta(v).get('country'), 14),
+                self._bright(self.driver_color(v))) for v in shown]
+        vic_w = sum(text_w(f_vic, s) + (fl.width + 7 if fl is not None else 0) for s, fl, _ in vic) + 18 * max(0, len(vic) - 1)
+        head = 'PASSES' if len(victims) <= 1 else f"PASSES {len(victims)} CARS"
+        panel_in = max(vic_w, text_w(f_small, head) + 24) if vic else 0
+        W = cap_x + (int(panel_in) + 2 * 24 + slant if vic else 0)
         title = (g.get('title') or 'POSITION CHANGE').upper()
-        # 20 leaves room for the row lifting out
-        W = int(max(x0 + row_w + zone + 20, self.tag_w(title) + 24))
-        top = head_h
-        img = Image.new('RGBA', (int(W), int(top + panel_h)), (0, 0, 0, 0))
-        self.bar(img, (0, top, W, top + panel_h))
-        self.label_tab(img, 0, top - head_h, title, th.green)
-        slot_y = lambda s: top + pad + s * (row_h + gap)
-        # Boxed position slots; the top one fills green as the overtaker arrives
-        arrive = smooth(max(0.0, min(1.0, 1 - n * (1 - e))))
-        f_pos = font(32 if row_h > 50 else 28, 'bold')
-        base = (255, 255, 255, 26)
-        for s in range(n + 1):
-            y = slot_y(s)
-            box = (pad, y, pad + num_w, y + row_h)
-            if s == 0:
-                fill = tuple(int(a + (b - a) * arrive) for a, b in zip(base, th.green[:3] + (255,)))
-                col = tuple(int(a + (b - a) * arrive) for a, b in zip(th.text, th.dark_text))
-            else:
-                fill, col = base, th.text
-            round_rect(img, box, 4, fill)
-            self.pos_number(img, pad + num_w / 2, y + row_h / 2 + 1, pos + s, f_pos.size, col)
-        chips = max(0.0, min(1.0, (swap - 0.8) / 0.2))
-        # The overtaker climbs from the bottom slot to the top; each passed driver drops one slot
-        # as it goes by, and the overtaker lifts out to the right while it passes over them
-        ov_slot = n * (1 - e)
-        for i, victim in enumerate(victims):
-            drop = smooth(max(0.0, min(1.0, i + 1 - ov_slot)))
-            row = self._overtake_row(victim, row_w, row_h, False, -1, chips, zone)
-            img.alpha_composite(row, (x0, int(round(slot_y(i + drop)))))
-        lift = int(round(16 * min(1.0, 4 * e * (1 - e) * 1.5)))
-        ovr = self._overtake_row(name, row_w, row_h, True, n, chips, zone)
-        img.alpha_composite(ovr, (x0 + lift, int(round(slot_y(ov_slot)))))
-        return img
-
-    def row_logo_zone(self, names, logo_h):
-        """Room for a logo column right of a stack of driver rows: the widest of their logos plus a gap (0 when
-        none has one), so the logos line up."""
-        widths = [b.width for b in (self.badge(n, logo_h) for n in names) if b is not None]
-        return max(widths) + 14 if widths else 0
-
-    def _overtake_row(self, name, w, h, highlight, delta, chip_alpha, zone=0):
-        """One driver's row: white with dark text for the overtaker, dark for the cars passed. Team colour on
-        the left edge, flag, first name and SURNAME, and a green/red chip with the places gained or lost. With a
-        zone, the team logo sits in that much room right of the row (on the card's dark panel, so a white logo
-        still shows), moving with the row."""
-        th = self.th
-        row = Image.new('RGBA', (w + zone, h), (0, 0, 0, 0))
-        if zone:
-            logo = self.badge(name, h - 14)
-            if logo is not None:
-                row.alpha_composite(logo, (int(w + 14 + (zone - 14 - logo.width) / 2), int((h - logo.height) / 2)))
-        if highlight:
-            bg, fg, fg_first = (244, 246, 249, 255), th.dark_text, (70, 76, 90, 255)
-        else:
-            bg, fg, fg_first = tuple(int(c * 0.8) for c in th.panel_hi[:3]) + (255,), th.text, th.muted
-        round_rect(row, (0, 0, w, h), 4, bg)
-        team = self.driver_color(name)
-        if highlight and contrast_text(team)[0] < 128:  # a light team colour would vanish on the white row
-            team = tuple(int(c * 0.55) for c in team[:3]) + (255,)
-        round_rect(row, (0, 0, 6, h), 0, team, corners=(True, False, False, True))
-        display = self.meta(name)['display']
-        parts = display.split()
-        first, last = (' '.join(parts[:-1]), parts[-1]) if len(parts) > 1 else ('', display)
-        x, cy = 20, h / 2 + 1
-        flag = self.flag_img(self.meta(name).get('country'), 20)
-        if flag:
-            row.alpha_composite(flag, (x, int(cy - flag.height / 2)))
-            x += flag.width + 12
-        avail = w - x - 72
-        if first:
-            f1 = font(20, 'regular')
-            text_vcenter(row, x, cy, ellipsize(first, f1, avail * 0.4), f1, fg_first)
-            x += min(text_w(f1, first), avail * 0.4) + 10
-        f2 = fit_font(last.upper(), w - x - 72, 30, 'bold')
-        text_vcenter(row, x, cy, last.upper(), f2, fg)
-        if chip_alpha > 0:
-            col = th.green if delta > 0 else th.red
-            a = int(255 * chip_alpha)
-            round_rect(row, (w - 62, cy - 14, w - 10, cy + 14), 4, col[:3] + (a,))
-            txt = contrast_text(col)
-            self.delta(row, w - 36, cy, delta, 20, txt[:3] + (a,))
-        return row
-
-    def _overtake_single(self, g):
-        """Position change without the cars it passed: the same green header and line as the full card, the new
-        position in a green block with an up chevron, the driver's name with their team logo beside it, and
-        who/where they passed."""
-        th = self.th
-        name, d = g['driver'], g.get('data', {})
-        victim = g.get('driver2') or d.get('victim')
-        sub = []
-        if victim:
-            sub.append(f"PASSES {self.meta(victim)['short'].upper()}")
-        if d.get('corner'):
-            sub.append(d['corner'].upper())
-        f = font(19, 'semibold_cond')
-        lines = wrap(g.get('text') or '  ·  '.join(sub), f, 400, 99)
-        head_h, blk_w, slant = LABEL_H, 84, 14
-        panel_h = 108 + 24 * max(0, len(lines) - 1)
-        has_first = len(self.meta(name)['display'].split()) > 1
-        badge = self.badge(name, 54 if has_first else 44)
-        title = (g.get('title') or 'POSITION CHANGE').upper()
-        x0 = blk_w + slant + 16
-        name_w = self.name_block_w(name, 400, 36, 20)
-        used = max(name_w + (badge.width + 18 if badge is not None else 0), self.lines_w(lines, f), 180)
-        W = int(max(x0 + used + 24, self.tag_w(title) + 24))
-        top = head_h
-        img = Image.new('RGBA', (W, int(top + panel_h)), (0, 0, 0, 0))
-        self.bar(img, (0, top, W, top + panel_h))
-        by, bh = top, panel_h
-        self.colour_wash(img, 0, by, W, bh, self.driver_color(name))
-        self.label_tab(img, 0, top - head_h, title, th.green)
-        ink = self.team_block(img, 0, by, blk_w, bh, th.green, slant)
-        cx, cy = blk_w / 2 + 2, by + bh / 2
-        pos = f"P{d['pos']}" if d.get('pos') else ''
+        car = self.car(name, 210, 84)
+        W = max(W, self.tag_w(title) + 16 + (car.width + 10 if car is not None else 0))
+        top = max(LABEL_H, car.height - sink if car is not None else 0)
+        H = top + body_h
+        img = Image.new('RGBA', (int(W), int(H)), (0, 0, 0, 0))
+        by = top
+        self.bar(img, (0, by, W, by + body_h))
+        self.colour_wash(img, 0, by, cap_x, body_h, col)
+        self.label_tab(img, 0, by - LABEL_H, title, th.green)
+        # Position block: the old place rolls up and out as the new one rolls in
+        ink = self.team_block(img, 0, by, pos_w, body_h, col, slant)
+        gained = len(victims) if victims else 0
         if pos:
-            polygon(img, [(cx - 11, cy - 16), (cx, cy - 27), (cx + 11, cy - 16)], ink)
-            text_vcenter(img, cx, cy + 8, pos, fit_font(pos, blk_w - 10, 34, 'bold'), ink, 'm')
-        else:  # no position known: just a bigger chevron
-            polygon(img, [(cx - 20, cy + 10), (cx, cy - 12), (cx + 20, cy + 10)], ink)
-        y = self.name_block(img, x0, by + 10, name, 400, 36, 20, self._bright(self.driver_color(name)))
-        if badge is not None:  # beside the name, centred on it
-            img.alpha_composite(badge, (int(x0 + name_w + 18), int((by + 10 + y) / 2 - badge.height / 2)))
-        self.text_lines(img, x0, y + 8, lines, f, th.muted, 24)
+            layer = Image.new('RGBA', (pos_w + slant, body_h), (0, 0, 0, 0))
+            cy0 = body_h / 2
+            old = pos + gained if gained else None
+            if old and e < 1.0:
+                self.pos_number(layer, pos_w / 2 + 2, cy0 - e * body_h, old, 50, ink)
+            self.pos_number(layer, pos_w / 2 + 2, cy0 + (1 - e) * body_h if old else cy0, pos, 50, ink)
+            mask = Image.new('L', layer.size, 0)
+            ImageDraw.Draw(mask).polygon([(0, 0), (pos_w + slant, 0), (pos_w, body_h), (0, body_h)], fill=255)
+            layer.putalpha(ImageChops.multiply(layer.getchannel('A'), mask))
+            img.alpha_composite(layer, (0, int(by)))
+        # Flag, first name and number / SURNAME / team and logo
+        x = x0
+        cy = by + 17
+        if flag is not None:
+            img.alpha_composite(flag, (int(x), int(cy - flag.height / 2)))
+            x += flag.width + 8
+        if first:
+            text_vcenter(img, x, cy, first, f_first, th.text)
+            x += text_w(f_first, first) + 10
+        if num:
+            text_vcenter(img, x, cy, num, f_num, th.muted)
+        text_vcenter(img, x0, by + 46, last, f_last, self._bright(col))
+        tx, ty = x0, by + 73
+        if team:
+            text_vcenter(img, tx, ty, team, f_team, (255, 255, 255, 200))
+            tx += text_w(f_team, team) + 8
+        if logo is not None:
+            img.alpha_composite(logo, (int(tx), int(ty - logo.height / 2)))
+        # The panel, a shade lighter with a slanted left edge
+        if vic:
+            polygon(img, [(cap_x + slant, by), (W, by), (W, by + body_h), (cap_x - slant, by + body_h)],
+                    (255, 255, 255, 14))
+            polygon(img, [(cap_x + slant, by + 12), (cap_x + slant + 2, by + 12), (cap_x - slant + 14, by + body_h - 12),
+                          (cap_x - slant + 12, by + body_h - 12)], (255, 255, 255, 50))
+            px = cap_x + slant + 14
+            self.chevrons(img, px, by + 28, 12, th.green)
+            text_vcenter(img, px + 24, by + 28, head, f_small, th.muted)
+            vx = px
+            for short, fl, vcol in vic:
+                if fl is not None:
+                    img.alpha_composite(fl, (int(vx), int(by + 58 - fl.height / 2)))
+                    vx += fl.width + 7
+                text_vcenter(img, vx, by + 58, short, f_vic, vcol)
+                vx += text_w(f_vic, short) + 18
+        if car is not None:
+            self.car_on_top(img, car, W - 10 - car.width / 2, by + sink)
         return img
 
     def card_new_leader(self, g, shine=1.0):
