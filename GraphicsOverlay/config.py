@@ -65,6 +65,23 @@ AUTO_TYPES = {
     'results': 'Final classification panel',
 }
 
+# The timing tower's value column pages: interval and gap to the leader in turn, and the flags (nationality)
+# page once every six pairs
+TOWER_CYCLE = ','.join(['interval', 'gap'] * 6 + ['flags'])
+# What older setups saved before the flags page (the names-only page is gone); read as TOWER_CYCLE
+OLD_TOWER_CYCLE = 'interval,gap,name'
+TOWER_PAGES = ('interval', 'gap', 'flags')
+
+
+def tower_cycle(text):
+    """The tower's page cycle as saved, cleaned: the old default becomes TOWER_CYCLE, and pages that no longer
+    exist (name, team) drop out."""
+    pages = [p.strip().lower() for p in str(text or '').split(',') if p.strip()]
+    if ','.join(pages) == OLD_TOWER_CYCLE:
+        return TOWER_CYCLE
+    return ','.join(p for p in pages if p in TOWER_PAGES) or TOWER_CYCLE
+
+
 DEFAULT_CONFIG = {
     'version': 1,
     'enabled': True,
@@ -97,10 +114,11 @@ DEFAULT_CONFIG = {
         # Full timing tower drawn from the recorded live timing (RaceRoom replays show no leaderboard
         # or map, so the frames above are not used there; AMS2 uses the leaderboard frame only with the
         # tower off). Rows shrink to fit above 'bottom', the width shrinks to fit the names (up to 'w');
-        # 'cycle' lists the value columns shown in turn (interval, gap, name). 'class_groups' joins classes
-        # that race each other: 'all', or 'A + B; C + D' (a group can be named first: 'DTM = A + B').
+        # 'cycle' lists the value column pages shown in turn (interval, gap, flags), each for 'cycle_sec' and
+        # the flags page for 'flags_sec'. 'class_groups' joins classes that race each other: 'all', or
+        # 'A + B; C + D' (a group can be named first: 'DTM = A + B').
         'tower': {'enabled': True, 'x': 24, 'y': 24, 'w': 400, 'row_h': 34, 'bottom': 960, 'rows': 0,
-                  'cycle': 'interval,gap,name', 'cycle_sec': 15, 'class_groups': ''},
+                  'cycle': TOWER_CYCLE, 'cycle_sec': 15, 'flags_sec': 8, 'class_groups': ''},
         'logo': {'enabled': True, 'x': 1903, 'y': 14, 'h': 58, 'anchor': 'right'},
         'extra_logos': [],
         'ticker': {'enabled': True, 'y': 1018, 'h': 46, 'speed': 150, 'max_duration': 40,
@@ -345,6 +363,7 @@ def apply_championship(cfg, champ):
     for k in RACE_ONLY_CHAMPIONSHIP_KEYS:
         out['championship'][k] = cfg['championship'].get(k, '')
     out['layout']['leaderboard']['rows'] = cfg['layout']['leaderboard'].get('rows') or 0
+    out['layout']['tower']['cycle'] = tower_cycle(out['layout']['tower'].get('cycle'))
     out['drivers'] = copy.deepcopy(data.get('drivers', {}))
     return out
 
@@ -409,6 +428,8 @@ def load_config(project_path):
         if champ is not None:
             cfg = apply_championship(cfg, champ)
             cfg[PRESET_KEY] = chosen
+    tower = cfg['layout']['tower']
+    tower['cycle'] = tower_cycle(tower.get('cycle'))
     return cfg
 
 
