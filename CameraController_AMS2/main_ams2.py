@@ -483,6 +483,10 @@ class AMS2CameraController:
                 json_data.get("sequence", []), self.preloaded_input_file)
             for cut in cuts:
                 self.log_message(f"Incident: {cut}")
+            # Keep cuts out of the middle of overtakes on the cars on screen
+            json_data["sequence"], moved = incidents.protect_overtakes(json_data["sequence"], self.preloaded_input_file)
+            for move in moved:
+                self.log_message(f"Overtake: {move}")
 
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             output_filename = camera_gemini.output_path("camera_sequence", f"camera_sequence_ams2_{timestamp}.json")

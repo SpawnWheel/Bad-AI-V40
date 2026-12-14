@@ -68,7 +68,7 @@ CAMERAS = {
     "Nose": (741, "inside"),
     **{f"Onboard {n}": (568 - 30 * (n - 1), "inside") for n in range(1, 13)},
 }
-DEFAULT_ENABLED = ["TV", "Aerial", "Onboard 1", "Onboard 2", "Cockpit"]
+DEFAULT_ENABLED = ["TV", "Action", "Aerial", "Static", "Onboard 1", "Onboard 2", "Cockpit"]
 MAX_CARS = 128 # Safety stop when clicking round the driver list
 ARROW_CLICK_GAP = 0.03 # RaceRoom takes every arrow click even 0.02s apart, so a switch is one quick burst
 ARROW_WAIT = 0.6 # Longest wait for RaceRoom to show the next car after an arrow click (it takes ~0.05s)
@@ -103,6 +103,7 @@ def camera_group(camera):
         return "onboard"
     return None
 FALLBACK_CAMERA = "TV"
+PILEUP_CAMERA = "Static"
 
 KEY_NAMES = {
     Key.ctrl: "ctrl", Key.alt: "alt", Key.shift: "shift",
@@ -291,6 +292,7 @@ class RaceroomCameraController:
 
         self.current_driver = None
         self.current_camera = None
+        self.camera_by_menu = False # Whether the camera showing was picked from the menu (exact) rather than counted
         self.camera_memory = {"external": None, "onboard": None} # What Page Down / Home would come back to
         self.driver_ring = [] # The replay's driver list in "driver ahead" arrow order: [{slot, name, car, num}]
         self.race_timing = [] # [(log time, {name: laps round the race})] from the logger's timing file
@@ -948,11 +950,12 @@ class RaceroomCameraController:
                 return False
         self._click(rect, CAMERA_ITEM_X, CAMERAS[camera][0])
         self._wait_for(lambda: not self._camera_menu_open(rect), 0.5)
-        self._now_showing(camera)
+        self._now_showing(camera, by_menu=True)
         return True
 
-    def _now_showing(self, camera):
+    def _now_showing(self, camera, by_menu=False):
         self.current_camera = camera
+        self.camera_by_menu = by_menu
         group = camera_group(camera)
         if group == "external":
             self.camera_memory["external"] = EXTERNAL_CYCLE.index(camera)
@@ -990,10 +993,20 @@ class RaceroomCameraController:
             return presses + [keys["onboard"]] * (target - start)
         return None
 
+    def _game_in_front(self):
+        """Whether RaceRoom really has the keyboard: Windows can refuse focus_target_window's activate (while
+        someone is clicking in another window, say), and a press that goes elsewhere puts the count out."""
+        try:
+            win = gw.getActiveWindow()
+            target = self.target_window_name.get()
+            return bool(win and target) and target.upper() in win.title.upper() # As getWindowsWithTitle matches
+        except Exception:
+            return False
+
     def _hotkey_camera(self, camera):
         """Switches camera with the hotkeys (no replay bar). Returns False when the menu is needed instead."""
         plan = self._hotkey_plan(camera)
-        if plan is None:
+        if plan is None or not self._game_in_front():
             return False
         for key in plan:
             pydirectinput.keyDown(key); precise_wait(HOTKEY_TAP)
@@ -1035,10 +1048,21 @@ class RaceroomCameraController:
                 self._load_race_timing() # Go To Driver before any sequence has played
             mouse_home = pydirectinput.position()
             reached = True
-            new_camera = camera if camera and camera != self.current_camera else None
-            by_hotkey = (new_camera and self.data["settings"].get("camera_method") == "hotkeys"
-                         and self._hotkey_plan(new_camera) is not None)
-            if (driver or position is not None) or (new_camera and not by_hotkey):
+            moving = driver or position is not None
+            if moving:
+                # A camera reached by counting hotkey presses stays wrong for the rest of the race if one press
+                # went astray, so while the bar is up for the driver anyway the camera comes from the menu,
+                # the same one again if it was only counted
+                new_camera = camera if camera and (camera != self.current_camera or not self.camera_by_menu) else None
+                by_hotkey = False
+            else:
+                new_camera = camera if camera and camera != self.current_camera else None
+                by_hotkey = (new_camera and self.data["settings"].get("camera_method") == "hotkeys"
+                             and self._hotkey_plan(new_camera) is not None)
+                if by_hotkey and not self._game_in_front():
+                    self.log_message("RaceRoom isn't in front, so the camera comes from the menu")
+                    by_hotkey = False
+            if moving or (new_camera and not by_hotkey):
                 try:
                     self._set_replay_bar(rect, True)
                     if driver or position is not None:
@@ -1281,11 +1305,18 @@ class RaceroomCameraController:
     def _on_gemini_answer(self, result_text):
         try:
             json_data = camera_gemini.extract_json(result_text)
-            # Cut to the major incidents the AI's plan missed (an outside camera; the rules below fix any jumps)
+            # Cut to the major incidents the AI's plan missed (an outside camera; the rules below fix any jumps).
+            # A pile-up gets the fixed trackside camera, which holds the whole scene, when it's in use.
+            pileup = PILEUP_CAMERA if PILEUP_CAMERA in self.enabled_cameras() else None
             json_data["sequence"], cuts = incidents.add_incident_cuts(
-                json_data.get("sequence", []), self.preloaded_input_file, camera=FALLBACK_CAMERA)
+                json_data.get("sequence", []), self.preloaded_input_file, camera=FALLBACK_CAMERA,
+                pileup_camera=pileup)
             for cut in cuts:
                 self.log_message(f"Incident: {cut}")
+            # Keep cuts out of the middle of overtakes on the cars on screen
+            json_data["sequence"], moved = incidents.protect_overtakes(json_data["sequence"], self.preloaded_input_file)
+            for move in moved:
+                self.log_message(f"Overtake: {move}")
             json_data["sequence"], changes = enforce_camera_rules(json_data["sequence"])
             for change in changes:
                 self.log_message(f"Camera rule: {change}")

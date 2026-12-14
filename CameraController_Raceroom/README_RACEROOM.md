@@ -25,7 +25,7 @@ Things to know:
 Before a full run, use **Check Focused Car** and **Go To Driver...** in a replay to confirm switching works.
 
 ## Cameras
-Cameras switch with RaceRoom's own hotkeys, so camera changes never bring up the replay bar:
+A camera change on its own switches with RaceRoom's own hotkeys, so it never brings up the replay bar:
 
 | Key | What it does in a replay |
 |---|---|
@@ -36,13 +36,17 @@ Cameras switch with RaceRoom's own hotkeys, so camera changes never bring up the
 
 RaceRoom never reports which camera is showing, so the controller keeps count. When you press **Play Sequence** it first sets a known state while the replay is still paused: Onboard 1, then TV, picked from the replay bar's camera menu. **Sync Cameras** does the same by hand, which is useful if you change camera yourself.
 
+A count is only right while every press reaches the game. One press that goes to another window (Windows sometimes keeps the focus on a window you just clicked) would leave every camera one step out, for example Static where the plan says TV. So:
+- When a shot changes driver, the bar is up anyway, and the camera comes from its menu. That's exact, and it puts the count right again: if the last camera was only counted, it's picked again even when it stays the same.
+- Hotkeys are only sent while RaceRoom is really in front. Otherwise that switch uses the menu.
+
 Things to know:
 - Some changes step through another camera on the way, for example TV -> Aerial passes Action, and Cockpit is reached via Hood, Nose and Chase. Presses are 14 ms apart (RaceRoom registers them reliably at that speed), so each in-between camera shows for one frame at most at 60 fps.
 - Going back down the onboard list (Onboard 2 -> Onboard 1) would mean going all the way round, so that one switch uses the menu instead.
 - **Switch with: Replay menu** picks every camera from the menu instead. It never flashes another camera, but the bar shows for about a second each time.
 
 By default the director uses:
-- **External:** TV is the default camera. Aerial is an occasional wide shot (about 10% of the race).
+- **External:** TV is the default camera. Aerial is an occasional wide shot (about 10% of the race). Action is a low, close trackside shot for a car in clean air. Static is a fixed trackside camera for a scene: the incident cuts use it for pile-ups.
 - **Inside:** Onboard 1 and Onboard 2 (both face forwards), and Cockpit.
 
 **Choose Cameras...** changes which cameras Gemini may use.
@@ -51,7 +55,7 @@ By default the director uses:
 
 ## Usage
 1. Open the replay in RaceRoom and pick the RaceRoom window (click `R` to refresh).
-2. **Generate (Gemini)** from the race log, or **Load JSON**. The **Gemini Thinking** window shows the model's reasoning live as it streams. The model and thinking level are set next to the Generate button (default gemini-3.8-flash, HIGH).
+2. **Generate (Gemini)** from the race log, or **Load JSON**. The **Gemini Thinking** window shows the model's reasoning live as it streams. The model and thinking level are set next to the Generate button (default gemini-3.8-flash, HIGH). After Gemini answers, the controller fixes up the plan itself and lists every change in the Activity Log: it cuts to major incidents the plan missed (including cars caught out at the start, from the lights), leaves a stopped car a few seconds after it comes to rest, and moves cuts out of the seconds around an overtake by or on the cars on screen, so the camera has settled before the move.
 3. Sync: *Log Green Flag* is filled in from the green flag line in the race log. Scrub the replay to the green flag, type its replay time into *Sim Green Flag* (`1:12`, `0:01:12` or `72`), then scrub back to the start. *Time Offset* follows the two boxes by itself. Play Sequence asks first if *Sim Green Flag* is still empty.
 4. **Play Sequence** starts the OBS recording on the chosen scene (with **Record with OBS** ticked), syncs the cameras, then starts the RaceRoom replay and the sequence together and saves the video offset to the race's `02_video_sync.json`. **Stop Sequence** pauses the replay. Space pauses and resumes the replay, the sequence and the recording.
 5. **Stop Recording** when the replay ends: it becomes the race's replay video. Set OBS up first: see *Set up OBS recording* in the main README.

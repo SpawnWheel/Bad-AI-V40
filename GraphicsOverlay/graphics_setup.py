@@ -70,7 +70,8 @@ REGION_FIELDS = {
     'tower': [('enabled', 'Show timing tower', bool), ('x', 'Left (x)', int), ('y', 'Top (y)', int),
               ('w', 'Max width (shrinks to fit the names)', int), ('row_h', 'Max row height', int), ('bottom', 'Lowest bottom edge (y)', int),
               ('rows', 'Rows (0 = every car; per class when multi-class)', int),
-              ('cycle', 'Columns in turn (interval, gap, name)', str), ('cycle_sec', 'Seconds per column', int),
+              ('cycle', 'Pages in turn (interval, gap, flags)', str), ('cycle_sec', 'Seconds per page', int),
+              ('flags_sec', 'Seconds for the flags page', int),
               ('class_groups', 'Classes racing together (all, or A + B; C + D)', str)],
     'pits': [('x', 'Left (x, 0 = beside the tower)', int), ('y', 'Top (y)', int)],
 }
