@@ -2631,6 +2631,49 @@
                 }
             ],
             "approximateTrackLength": 24321
+        },
+        {
+            "raceroomTrackName": "Hockenheimring - 2001 - Grand Prix",
+            "raceroomLayoutId": 12112,
+            "trackLandmarks": [
+                {
+                    "landmarkName": "turn_1",
+                    "distanceRoundLapStart": 238.9,
+                    "distanceRoundLapEnd": 358.9,
+                    "isCommonOvertakingSpot": false
+                },
+                {
+                    "landmarkName": "clark",
+                    "distanceRoundLapStart": 1949,
+                    "distanceRoundLapEnd": 2069,
+                    "isCommonOvertakingSpot": false
+                },
+                {
+                    "landmarkName": "ost",
+                    "distanceRoundLapStart": 3235.4,
+                    "distanceRoundLapEnd": 3355.4,
+                    "isCommonOvertakingSpot": false
+                },
+                {
+                    "landmarkName": "senna",
+                    "distanceRoundLapStart": 4587.9,
+                    "distanceRoundLapEnd": 4707.9,
+                    "isCommonOvertakingSpot": false
+                },
+                {
+                    "landmarkName": "agip",
+                    "distanceRoundLapStart": 5611.8,
+                    "distanceRoundLapEnd": 5731.8,
+                    "isCommonOvertakingSpot": false
+                },
+                {
+                    "landmarkName": "opel",
+                    "distanceRoundLapStart": 6429.1,
+                    "distanceRoundLapEnd": 6549.1,
+                    "isCommonOvertakingSpot": false
+                }
+            ],
+            "approximateTrackLength": 6802
         }
     ]
 }
