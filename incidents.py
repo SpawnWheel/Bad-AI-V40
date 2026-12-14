@@ -4,16 +4,23 @@ The AI camera director plans one pass over hundreds of log lines and mostly foll
 further down the field were never on screen (and the event filter only keeps what is on screen). This finds
 them in code instead:
 
-- a car stopped on track (the logger's "slow/stopped on track" alerts), or
+- a car stopped on track (the logger's "slow/stopped on track" alerts),
 - a car losing MAJOR_PLACES or more places in PLACES_WINDOW seconds without stopping (a spin or an off it
-  drove away from).
+  drove away from), or
+- a car caught out at the start: crawling while the field gets away and losing START_PLACES or more places.
+  The log can't show these: the logger has no stop alerts in the first 20 seconds, and the opening scramble
+  never holds one order long enough to log an overtake, so the timing file's track positions are used.
 
 Each incident is anchored to when it started going wrong, not when the logger noticed: a car only counts as
 stopped once it is below 2 m/s, a few seconds after the spin began. The cut comes CUT_LEAD seconds before
 that, so the shot looks like a broadcast reacting to it.
 
 Stops close together in time and on track are one pile-up. The camera follows the car that was highest
-placed when it started, as that's usually where the contact came from.
+placed when it started, as that's usually where the contact came from. It stays until the car has come to
+rest (or is moving again), not for as long as it sits there: the viewers have seen it stop.
+
+protect_overtakes() also moves the plan's cuts out of the few seconds around an overtake by or on a car
+being shown, so the camera has settled before the move and doesn't change in the middle of it.
 
 Run it on a race to see what it finds:  python incidents.py "Races/<race>/01_race_log.txt"
 """
@@ -30,6 +37,7 @@ CUT_LEAD = 2.0         # the cut comes this long before the incident starts
 MIN_HOLD = 8.0         # seconds the camera stays on an incident
 MAX_HOLD = 15.0
 PILEUP_MAX_HOLD = 20.0
+AT_REST_HOLD = 4.0     # seconds on a car after it has come to rest (the stop alert): enough to see it stop
 # A stop is only major (worth a cut) if it cost this many places, the car retired, or it was running in the
 # top few. Cheaper ones (a lone spin at the back) are minor: a word from the commentators, no cut.
 MAJOR_STOP_PLACES = 2
@@ -40,8 +48,25 @@ REPEAT_STOP = 60.0     # a car stopping again this soon after its last stop is t
 FINISH_BEFORE = 15.0   # no incident cuts from this long before the winner takes the flag ...
 FINISH_AFTER = 10.0    # ... to this long after
 MIN_RESUME = 10.0      # don't go back to the planned shot if the plan's next shot starts within this
+                       # (that shot starts as soon as the incident shot ends instead)
 PILEUP_TIME = 8.0      # incidents starting this close together ...
 PILEUP_METRES = 250.0  # ... and this close on track are one pile-up
+START_WINDOW = 30.0    # seconds after the green flag that a car falling behind counts as caught out at the start
+START_SLOW = 0.4       # ... going slower than this share of the field's median speed ...
+START_PACE = 0.7       # ... (back up to this share is back on the pace) ...
+START_PLACES = 3       # ... and losing this many places from the grid by the end of the window
+START_MAJOR_PLACES = 6 # a start incident is major (a cut) if a car lost this many, or started in the top few
+START_SEEN = 12.0      # seconds after it fell off the pace by which a car has been seen crawling away
+START_CUT_LEAD = 5.0   # a cut to trouble from the lights comes this long before (on the grid, settled when it happens)
+# Overtakes (protect_overtakes): no cut on a car from OVERTAKE_BEFORE seconds before it passes or is passed
+# to OVERTAKE_AFTER seconds after. The logged time is when the new order settled, so the move itself (the
+# dive under braking, side by side) is the few seconds before it, and a new camera needs a moment to settle.
+OVERTAKE_BEFORE = 8.0
+OVERTAKE_AFTER = 8.0
+OVERTAKE_MAX_CARS = 2  # passing more cars at once is the start scramble or cars going past a stopped one
+MIN_SHOT = 6.0         # a moved cut still leaves every shot at least this long ...
+MAX_SHIFT = 12.0       # ... and moves at most this far from where the plan put it
+FINISH_PHASE = 30.0    # from this long before the winner's flag, cuts only move earlier (never miss a finish)
 
 TIME_RE = re.compile(r"^(\d+):(\d{2}):(\d{2}) - \[(\w+)\] (.*)$")
 OVERTAKE_RE = re.compile(r"^(.+?) overtook (.+?) for P(\d+)")
@@ -105,6 +130,54 @@ def _track_length(events):
     return 4000.0
 
 
+def _green_flag(events):
+    return next((t for t, cat, msg in events if cat == "SESSION" and msg.startswith("Green Flag")), None)
+
+
+def _start_incidents(events, timing):
+    """Cars caught out at the start, from the timing file's track positions:
+    [{"driver", "start", "back", "lost", "at_lights"}] (start: when it fell off the pace, back: when it was back
+    on it, at_lights: it was slow from the lights)."""
+    green = _green_flag(events)
+    if green is None:
+        return []
+    # The order on the grid. AMS2's log clock starts at the green flag, so its first snapshot comes just after
+    grid, grid_time = _snapshot_at(timing, green), green
+    if not grid:
+        grid_time = next((t for t, _ in timing if green < t <= green + 5.0), None)
+        grid = _snapshot_at(timing, grid_time) if grid_time is not None else None
+    if not grid:
+        return []
+    snaps = [(grid_time, grid)] + [(t, rows) for t, rows in timing if grid_time < t <= green + START_WINDOW]
+    if len(snaps) < 3:
+        return []
+    # Each car's speed (laps per second) between snapshots, and the field's median. The grid sits just
+    # before the line, so the lap fraction wraps back to 0 as the cars cross it.
+    speeds = []
+    for (t0, rows0), (t1, rows1) in zip(snaps, snaps[1:]):
+        gone = {}
+        for name, (_, p1) in rows1.items():
+            if name in rows0:
+                d = p1 - rows0[name][1]
+                gone[name] = (d + 1.0 if d < -0.5 else d) / (t1 - t0)
+        ordered = sorted(gone.values())
+        speeds.append((t0, gone, ordered[len(ordered) // 2] if ordered else 0.0))
+
+    found = []
+    end = snaps[-1][1]
+    for name, (place, _) in grid.items():
+        lost = end[name][0] - place if name in end else 0
+        if lost < START_PLACES:
+            continue
+        slow = [t0 for t0, gone, median in speeds if median > 0 and gone.get(name, median) < START_SLOW * median]
+        if not slow:
+            continue  # Lost places to cars driving past it, not by being stuck: racing, not an incident
+        back = next((t0 for t0, gone, median in speeds
+                     if t0 > slow[0] and gone.get(name, 0.0) >= START_PACE * median), None)
+        found.append({"driver": name, "start": slow[0], "back": back, "lost": lost, "at_lights": slow[0] == grid_time})
+    return found
+
+
 def find_incidents(log_path):
     """Incidents, earliest first. Each one:
     {"major", "start", "cut", "hold_until", "driver", "position", "drivers", "kind", "corner", "summary"}
@@ -163,8 +236,20 @@ def find_incidents(log_path):
         early = [pt for pt in passed.get(name, []) if t - ONSET_LOOKBACK <= pt <= t]
         start = min(early) if early else t - STOP_LAG
         moving = next((mt for mt in back_moving.get(name, []) if mt >= t), None)
+        # Seen enough once it has come to rest (or driven off again)
+        seen = min(t + AT_REST_HOLD, moving + 2.0) if moving else t + AT_REST_HOLD
         found.append({"start": start, "driver": name, "kind": "stopped", "corner": (m.group(3) or "").strip(),
-                      "moving_again": moving, "spot": track_spot(name, t)})
+                      "moving_again": moving, "spot": track_spot(name, t), "seen": seen})
+
+    # Caught out at the start (the log has no stop alerts or overtakes for these)
+    for s in _start_incidents(events, timing):
+        if any(f["driver"] == s["driver"] and f["start"] <= s["start"] + START_WINDOW for f in found):
+            continue  # It also stopped: the stop covers it
+        back = s["back"]
+        found.append({"start": s["start"], "driver": s["driver"], "kind": "caught out", "corner": "the start",
+                      "moving_again": back, "spot": track_spot(s["driver"], s["start"]), "lost": s["lost"],
+                      "at_lights": s["at_lights"],
+                      "seen": min(back + 2.0, s["start"] + START_SEEN) if back else s["start"] + START_SEEN})
 
     # Retired cars: name -> log time (their places lost afterwards aren't an incident)
     retired = {}
@@ -197,7 +282,7 @@ def find_incidents(log_path):
             in_window = [t for t in times[i:] if t <= t0 + PLACES_WINDOW]
             last_end = in_window[-1]
             found.append({"start": t0, "driver": name, "kind": f"lost {lost} places", "corner": "",
-                          "moving_again": None, "spot": track_spot(name, t0)})
+                          "moving_again": None, "spot": track_spot(name, t0), "seen": t0 + MIN_HOLD})
 
     # A car stopping again soon after its last stop (stuck, or limping) is the same incident: no new cut
     found.sort(key=lambda f: f["start"])
@@ -220,6 +305,8 @@ def find_incidents(log_path):
             f["cost"] = timing_lost(f["driver"], f["start"], f["start"] + COST_WINDOW)
             if f["cost"] is None:
                 f["cost"] = net_lost(f["driver"], f["start"], f["start"] + COST_WINDOW)
+        elif "lost" in f:
+            f["cost"] = f["lost"]
         else:
             f["cost"] = MAJOR_PLACES
 
@@ -240,17 +327,23 @@ def find_incidents(log_path):
         start = min(f["start"] for f in g)
         lead = min(g, key=lambda f: (f["position"] or 99, f["start"]))
         names = list(dict.fromkeys(f["driver"] for f in sorted(g, key=lambda f: f["position"] or 99)))
-        moving = [f["moving_again"] for f in g if f["moving_again"]]
         longest = PILEUP_MAX_HOLD if len(names) > 1 else MAX_HOLD
-        hold_until = min(max([start + MIN_HOLD] + [mt + 2.0 for mt in moving]), start + longest)
+        # Long enough to see the cars caught up in it come to rest (not ones arriving at the scene later)
+        seen = [f["seen"] for f in g if f["start"] <= start + PILEUP_TIME]
+        hold_until = min(max([start + MIN_HOLD] + seen), start + longest)
+        # At the start, be on the car before the lights go out, so the camera has settled when it happens
+        lead_time = START_CUT_LEAD if any(f.get("at_lights") for f in g) else CUT_LEAD
         corner = next((f["corner"] for f in g if f["corner"]), "")
         what = "pile-up" if len(names) > 1 else lead["kind"]
         where = f" at {corner}" if corner else ""
-        major = any(f["cost"] >= MAJOR_STOP_PLACES or f["retired"] or (f["position"] or 99) <= TOP_PLACES for f in g)
+        # At the start a slow getaway costs a few places: only a car stuck or crashed (or one from the front)
+        # is worth taking the camera off the leaders
+        major = any(f["cost"] >= (START_MAJOR_PLACES if f["kind"] == "caught out" else MAJOR_STOP_PLACES)
+                    or f["retired"] or (f["position"] or 99) <= TOP_PLACES for f in g)
         incidents.append({
             "major": major,
             "start": start,
-            "cut": max(0.0, start - CUT_LEAD),
+            "cut": max(0.0, start - lead_time),
             "hold_until": hold_until,
             "driver": lead["driver"],
             "position": lead["position"],
@@ -339,17 +432,114 @@ def add_incident_cuts(sequence, log_path, camera=None):
         if before and _timecode_seconds(before[-1]["timecode"]) == cut:
             before.pop()
 
-        # Back to whatever the plan would be showing by now, unless its next shot is about to start anyway
+        # Back to whatever the plan would be showing by now, unless its next shot is about to start anyway:
+        # then that shot starts as soon as the incident shot ends (not stay on a stopped car until it)
         resume = (inside or ([showing] if showing else []))[-1:]
         back = []
         next_start = _timecode_seconds(after[0]["timecode"]) if after else None
-        if resume and resume[0].get("driver") != inc["driver"] and (next_start is None or next_start - end >= MIN_RESUME):
-            back = [dict(resume[0], timecode=clock(end),
-                         position=_place_at(timing, resume[0].get("driver"), end, resume[0].get("position")))]
-            back[0].pop("incident", None)
+        early = ""
+        if resume and resume[0].get("driver") != inc["driver"]:
+            if next_start is None or next_start - end >= MIN_RESUME:
+                back = [dict(resume[0], timecode=clock(end),
+                             position=_place_at(timing, resume[0].get("driver"), end, resume[0].get("position")))]
+                back[0].pop("incident", None)
+            elif next_start > end and not after[0].get("incident"):
+                after[0] = dict(after[0], timecode=clock(end),
+                                position=_place_at(timing, after[0].get("driver"), end, after[0].get("position")))
+                early = f", next shot brought forward {next_start - end}s"
         seq = before + [shot] + back + after
         dropped = f", {len(inside)} planned shot(s) replaced" if inside else ""
-        changes.append(f"{clock(cut)}-{clock(end)}: cut to {inc['driver']} for {inc['summary']}{dropped}")
+        changes.append(f"{clock(cut)}-{clock(end)}: cut to {inc['driver']} for {inc['summary']}{dropped}{early}")
+    return seq, changes
+
+
+def _pass_cost(c, passes, planned):
+    """How badly a cut at c clashes with passes [(time, "in" | "out" | "both")] on the cars it cuts between.
+
+    A car coming on screen needs OVERTAKE_BEFORE seconds to be settled before its pass: the cost is the time
+    short of that, or worse if the cut only comes after the pass. A car going off screen should be watched
+    until OVERTAKE_AFTER seconds after its pass: the cost is the time short of that, or worse if the cut
+    leaves before the pass. A camera change on one car can go either side of the pass.
+    A pass the planned cut (at `planned`) would show is never moved off screen: the plan cut to that car
+    before its pass, or stayed on it until after.
+    """
+    missed = OVERTAKE_BEFORE + OVERTAKE_AFTER
+    cost = 0.0
+    for t, role in passes:
+        if (role == "in" and planned <= t < c) or (role == "out" and c < t <= planned):
+            cost += missed
+            continue
+        if not t - OVERTAKE_BEFORE < c < t + OVERTAKE_AFTER:
+            continue
+        coming = c - (t - OVERTAKE_BEFORE) if c <= t else OVERTAKE_BEFORE + c - t
+        going = t + OVERTAKE_AFTER - c if c >= t else OVERTAKE_AFTER + t - c
+        cost += {"in": coming, "out": going}.get(role, min(coming, going))
+    return cost
+
+
+def protect_overtakes(sequence, log_path):
+    """Moves the plan's cuts out of the moments around an overtake by or on the car going off or coming on
+    screen: from OVERTAKE_BEFORE seconds before the logged pass to OVERTAKE_AFTER seconds after.
+
+    A cut to a car in the move comes earlier, so the camera has settled before it; a cut away from one comes
+    later, so the move is seen to the end; a camera change on one car goes whichever way is nearer. A cut
+    moves at most MAX_SHIFT seconds and every shot stays at least MIN_SHOT long. Cuts into and out of an
+    incident shot stay where they are (timed to the incident), and in the finish phase cuts only come earlier.
+    Returns the new sequence and a list of the changes made.
+    """
+    try:
+        events = read_log(log_path)
+    except OSError as e:
+        return sequence, [f"Overtake check skipped: {e}"]
+    timing = read_timing(log_path)
+    moves = {}  # name -> [log time of each pass it made or suffered]
+    for t, cat, msg in events:
+        m = OVERTAKE_RE.match(msg) if cat == "OVERTAKE" else None
+        if not m:
+            continue
+        victims = [v.strip() for v in m.group(2).split(",")]
+        if len(victims) > OVERTAKE_MAX_CARS:
+            continue
+        for name in [m.group(1)] + victims:
+            moves.setdefault(name, []).append(t)
+    winner = next((t for t, cat, msg in events if cat == "FINISH" and "took P1" in msg), None)
+    finish_from = winner - FINISH_PHASE if winner is not None else None
+
+    seq = sorted((dict(item) for item in sequence), key=lambda item: _timecode_seconds(item["timecode"]))
+    times = [_timecode_seconds(item["timecode"]) for item in seq]
+    changes = []
+    for i in range(1, len(seq)):
+        item = seq[i]
+        if item.get("incident") or seq[i - 1].get("incident"):
+            continue
+        out_d, in_d = seq[i - 1].get("driver"), item.get("driver")
+        if out_d == in_d:
+            passes = [(t, "both") for t in moves.get(in_d, [])]
+        else:
+            passes = [(t, "out") for t in moves.get(out_d, [])] + [(t, "in") for t in moves.get(in_d, [])]
+        original = times[i]
+        now = _pass_cost(original, passes, original)
+        if not now:
+            continue
+        lo = max(times[i - 1] + MIN_SHOT, original - MAX_SHIFT)
+        hi = min(times[i + 1] - MIN_SHOT if i + 1 < len(seq) else float("inf"), original + MAX_SHIFT)
+        if finish_from is not None and original >= finish_from:
+            hi = original
+        # The cut can go just clear of any of the passes: pick the cleanest spot, then the nearest
+        spots = {int(t - OVERTAKE_BEFORE) for t, _ in passes} | {int(t + OVERTAKE_AFTER) for t, _ in passes}
+        spots = [c for c in spots if lo <= c <= hi]
+        best = min(spots, key=lambda c: (_pass_cost(c, passes, original), abs(c - original)), default=None)
+        t_near = min((t for t, _ in passes), key=lambda t: abs(t - original))
+        who = in_d if any(t == t_near for t in moves.get(in_d, [])) else out_d
+        if best is None or _pass_cost(best, passes, original) >= now:
+            changes.append(f"{item['timecode']}: cut lands on a pass by or on {who} at {clock(t_near)} -> no room to move it")
+            continue
+        times[i] = best
+        seq[i] = dict(item, timecode=clock(best))
+        if "position" in item:
+            seq[i]["position"] = _place_at(timing, in_d, best, item["position"])
+        clean = "" if not _pass_cost(best, passes, original) else " (as far as it can)"
+        changes.append(f"{item['timecode']} -> {clock(best)}: kept clear of the pass by or on {who} at {clock(t_near)}{clean}")
     return seq, changes
 
 

@@ -1286,6 +1286,10 @@ class RaceroomCameraController:
                 json_data.get("sequence", []), self.preloaded_input_file, camera=FALLBACK_CAMERA)
             for cut in cuts:
                 self.log_message(f"Incident: {cut}")
+            # Keep cuts out of the middle of overtakes on the cars on screen
+            json_data["sequence"], moved = incidents.protect_overtakes(json_data["sequence"], self.preloaded_input_file)
+            for move in moved:
+                self.log_message(f"Overtake: {move}")
             json_data["sequence"], changes = enforce_camera_rules(json_data["sequence"])
             for change in changes:
                 self.log_message(f"Camera rule: {change}")
