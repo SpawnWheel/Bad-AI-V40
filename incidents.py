@@ -395,11 +395,13 @@ def _place_at(timing, name, t, fallback):
     return rows[name][0] if rows and name in rows else fallback
 
 
-def add_incident_cuts(sequence, log_path, camera=None):
+def add_incident_cuts(sequence, log_path, camera=None, pileup_camera=None):
     """Adds a cut to every major incident to an AI camera plan, then goes back to what the plan was showing.
 
     camera: the camera for the incident shot (an outside one, e.g. "TV"), or None for a sim whose plan
-    has no cameras (AMS2). The controller's own camera rules still run afterwards.
+    has no cameras (AMS2). pileup_camera: the camera for a pile-up instead (e.g. RaceRoom's fixed trackside
+    "Static", which holds the whole scene), or None to use `camera`. The controller's own camera rules still
+    run afterwards.
     Returns the new sequence and a list of the changes made.
     """
     try:
@@ -428,7 +430,7 @@ def add_incident_cuts(sequence, log_path, camera=None):
         shot = {"timecode": clock(cut), "driver": inc["driver"],
                 "position": _place_at(timing, inc["driver"], cut, inc["position"]), "incident": inc["summary"]}
         if camera:
-            shot["camera"] = camera
+            shot["camera"] = pileup_camera if pileup_camera and len(inc["drivers"]) > 1 else camera
         if before and _timecode_seconds(before[-1]["timecode"]) == cut:
             before.pop()
 

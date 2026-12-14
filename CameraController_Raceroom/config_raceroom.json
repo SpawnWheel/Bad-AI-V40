@@ -18,9 +18,9 @@
     },
     "cameras": {
         "TV": true,
-        "Action": false,
+        "Action": true,
         "Aerial": true,
-        "Static": false,
+        "Static": true,
         "Chase": false,
         "Cockpit": true,
         "Hood": false,

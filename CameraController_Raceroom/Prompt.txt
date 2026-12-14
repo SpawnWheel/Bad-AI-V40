@@ -41,6 +41,8 @@ Only use these cameras, written exactly as shown:
 - **"TV" is the default camera.** It's the usual shot for picking up a driver, and it carries most of the external coverage.
 - **Aim for about a third of the race on inside cameras, and no more than 40%.** A broadcast that sits on TV all race looks dull. Inside cameras put the viewer in the car. Spread that time across all the inside cameras rather than favouring one.
 - **"Aerial" is an occasional wide shot, not a regular one.** Keep it to about 10% of the race and no more than once every 2 minutes. Use it for the start, a train of cars, or a gap opening up.
+- **"Action" is for a car in clean air** (when listed above): nobody within about 2 seconds ahead or behind, such as a leader pulling away or a lone car between battles. It's a low, close trackside shot of the car; hold it 10 to 20 seconds. Never use it for a battle or a pass: use "TV" there.
+- **"Static" is a fixed trackside camera for a scene** (when listed above): a pile-up, a car stopped on track, or cars spread across the track after contact. It holds the whole scene instead of chasing one car. Don't use it for normal racing.
 
 #### B. When an inside camera fits
 The onboard cameras face forwards, so an inside shot works whenever there is something ahead to look at. Use one when:
