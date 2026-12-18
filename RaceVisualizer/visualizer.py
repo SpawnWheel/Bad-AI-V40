@@ -38,9 +38,17 @@ OUTRO = 7.0                # seconds the result is held at the end
 HEADER_H = 20
 ROWS_TOP = 38
 ROWS_BOTTOM = H - 8
-LEAD_X_MAX = W - 52        # the leader's nose never goes further right than this
+LEAD_X_MAX = int(W * 0.78)  # the leader's nose never goes further right than this: open track ahead of him
 FIELD_X_MIN = 76           # nor the last car's nose further left
 VIEW_MIN, VIEW_MAX = 1.0, 2.6   # laps visible across the screen
+FRAME_LAPS = 2.0           # cars further back than this are left parked at the edge; the camera frames the rest
+FRAME_AHEAD = 4.0          # seconds ahead the camera looks for a car about to fall that far back
+FRAME_BACK = 0.3           # a car let go comes back into the framing only this many laps inside the limit
+LEAD_BACK_PX = 8           # the leader drifts back on screen no faster than this (px per second)
+ZOOM_AHEAD = 2.5           # seconds the camera widens before the field needs it
+ZOOM_HOLD = 5.0            # and holds a wide view this long after the field closes up
+ZOOM_IN_RATIO = 1.25       # it only tightens when the view can shrink by at least this much
+ZOOM_EASE = 8.0            # seconds each zoom takes, easing gently in and out
 SWAP_SEC = 1.1             # an overtake takes this long to swap rows
 FALL_SEC = 1.6             # retired cars take this long to fall off
 SPIN_SEC = 0.8             # a car that has an accident spins round once in this long
@@ -60,6 +68,9 @@ HEADER_BG = (9, 13, 24)
 ACCENT = (224, 53, 43)
 LINE = (47, 59, 86)
 LAP_LABEL = (52, 66, 96)
+QUARTER = (41, 52, 77)     # dotted quarter-lap lines
+RULER = (70, 86, 120)      # ruler ticks under the header
+RULER_DIV = 20             # ruler ticks per lap (every fifth one is a quarter lap)
 TEXT = (238, 242, 248)
 MUTED = (150, 162, 186)
 DIM = (86, 99, 128)
@@ -698,8 +709,11 @@ class Replay:
                 out[:, j] = t >= c.out_t
         # On screen: distance in the leader's time, with the last bit of sampling noise smoothed out
         wdist = race.warp(dist)
+        # Nothing moves before the lights go out: the smoothing would otherwise start the cars rolling early
+        f_green = min(F - 1, int(math.ceil(INTRO * FPS)))
         for j in range(N):
-            wdist[:, j] = _smooth(_smooth(wdist[:, j], 0.4 * FPS), 0.4 * FPS)
+            grid = wdist[f_green, j]
+            wdist[:, j] = _hold_start(_smooth(_smooth(wdist[:, j], 0.4 * FPS), 0.4 * FPS), f_green, 0.4 * FPS, grid)
         # Game positions per frame (cars missing from a snapshot keep their last place)
         pos = np.zeros((F, N))
         last = {c.name: c.index + 1 for c in cars}
@@ -726,18 +740,50 @@ class Replay:
         live = np.where(out, np.inf, wdist)
         lead = np.max(np.where(out, -np.inf, wdist), axis=1)
         lead = np.where(np.isfinite(lead), lead, wdist[np.arange(F), lead_j])
+        # Framing ignores cars more than FRAME_LAPS behind: they sit at the left edge with their lap count,
+        # and the camera stays on the cars still racing each other. A car that will be that far back within
+        # FRAME_AHEAD (a stopped car drops back fast) is let go now rather than zoomed out for and then
+        # dropped, and once let go it only comes back if it really closes up again
+        gap = np.where(out, -np.inf, lead[:, None] - wdist)
+        soon = np.column_stack([_hold_max(gap[:, j], FRAME_AHEAD * FPS, 0) for j in range(N)])
+        dropped = np.zeros((F, N), dtype=bool)
+        dropped[0] = soon[0] > FRAME_LAPS
+        for f in range(1, F):
+            dropped[f] = (soon[f] > FRAME_LAPS) | (dropped[f - 1] & (gap[f] > FRAME_LAPS - FRAME_BACK))
+        live = np.where(dropped, np.inf, live)
         tail = np.min(live, axis=1)
+        tail = np.where(np.isfinite(tail), tail, lead)
         span = np.clip(lead - tail, 0, None)
 
-        # Camera: zoom to fit the field (within limits), centre a compact field, smoothed both ways
+        # Camera: zoom to fit the field (within limits) and centre a compact field. The zoom is held, not
+        # tracked: it widens a moment before the field needs it, tightens only once the field has stayed
+        # compact for a while and by a real amount, and every change eases in and out
         avail = LEAD_X_MAX - FIELD_X_MIN
-        laps_view = np.clip(span * 1.1, VIEW_MIN, VIEW_MAX)
-        ppl = avail / laps_view
-        field_w = np.minimum(span * ppl, avail)
+        need = np.clip(span * 1.1, VIEW_MIN, VIEW_MAX)
+        held = _hold_max(need, ZOOM_AHEAD * FPS, ZOOM_HOLD * FPS)
+        laps_view = held.copy()
+        for f in range(1, F):
+            h = laps_view[f - 1]
+            laps_view[f] = held[f] if held[f] > h or held[f] < h / ZOOM_IN_RATIO else h
+        # Once the leader takes the flag the camera stays put: the field bunching up at the line must not
+        # drift the whole picture, or the cars parked at the edge would look like the only ones moving
+        flag = race.leader_finish()
+        f_flag = int(np.searchsorted(t, flag)) if flag is not None else F
+        laps_view[f_flag:] = laps_view[max(0, f_flag - 1)]
+        # Nor before the lights go out: the easing looks ahead, so the camera holds the grid shot until the
+        # start and only then gathers speed, from a standstill
+        ppl = np.exp(_hold_start(_ease(np.log(avail / laps_view), ZOOM_EASE * FPS), f_green,
+                                 ZOOM_EASE / 2 * FPS, np.log(avail / need[f_green])))
+        field_w = np.minimum(span * avail / laps_view, avail)
         lead_x = np.minimum(LEAD_X_MAX, FIELD_X_MIN + avail / 2 + field_w / 2 + 40)
-        ppl = _smooth(np.log(ppl), 2.5 * FPS)
-        ppl = np.exp(ppl)
-        lead_x = _smooth(lead_x, 2.0 * FPS)
+        grid_x = lead_x[f_green]
+        lead_x = _hold_max(lead_x, ZOOM_AHEAD * FPS, ZOOM_HOLD * FPS)
+        # The leader only ever creeps back on screen, so a reframe never looks like him driving backwards
+        back = LEAD_BACK_PX / FPS
+        for f in range(1, F):
+            lead_x[f] = max(lead_x[f], lead_x[f - 1] - back)
+        lead_x[f_flag:] = lead_x[max(0, f_flag - 1)]
+        lead_x = _hold_start(_ease(lead_x, ZOOM_EASE * FPS), f_green, ZOOM_EASE / 2 * FPS, grid_x)
 
         x = lead_x[:, None] - (lead[:, None] - wdist) * ppl[:, None]
         down = np.floor(lead[:, None] - wdist + 1e-6)
@@ -817,6 +863,20 @@ class Replay:
         first = math.floor(lead - (lx + 40) / ppl)
         last = math.ceil(lead + (W - lx) / ppl)
         total = self.total_laps
+        # A scale fixed to the track: dotted quarter-lap lines and a ruler of ticks under the header. They
+        # stretch and squeeze with the zoom, so a zoom reads as the camera moving, not the cars changing speed
+        end = total if total is not None else last + 1
+        for i in range(max(0, first * RULER_DIV), min(end * RULER_DIV, (last + 1) * RULER_DIV)):
+            if i % RULER_DIV == 0:
+                continue
+            x = int(round(lx - (lead - i / RULER_DIV) * ppl))
+            if x < 0 or x >= W:
+                continue
+            quarter = (i * 4) % RULER_DIV == 0
+            d.rectangle([x, HEADER_H + 1, x, HEADER_H + (4 if quarter else 2)], fill=RULER)
+            if quarter:
+                for yy in range(ROWS_TOP, H, 4):
+                    d.rectangle([x, yy, x, yy + 1], fill=QUARTER)
         for k in range(first, last + 1):
             if k < 0:
                 continue
@@ -1064,6 +1124,37 @@ def _smooth(a, window):
     padded = np.concatenate([np.full(pad, a[0]), a, np.full(pad, a[-1])])
     kernel = np.ones(w) / w
     return np.convolve(padded, kernel, mode="valid")
+
+
+def _ease(a, frames):
+    """Four box filters in a row: every step in `a` becomes a soft S-curve `frames` long. With four, the
+    speed as well as the position changes smoothly, so a move drifts off and settles rather than lurching."""
+    out = np.asarray(a, dtype=float)
+    for _ in range(4):
+        out = _smooth(out, frames / 4)
+    return out
+
+
+def _hold_start(a, f0, frames, base):
+    """`a` held at `base` before frame `f0`, then blended into `a` over `frames` with a smoothstep, so it sets
+    off from a standstill at `f0` without a jump."""
+    out = np.asarray(a, dtype=float).copy()
+    out[:f0] = base
+    n = max(1, min(int(frames), len(out) - f0))
+    p = np.arange(n) / n
+    w = p * p * (3 - 2 * p)
+    out[f0:f0 + n] = base + (out[f0:f0 + n] - base) * w
+    return out
+
+
+def _hold_max(a, ahead, behind):
+    """Each frame takes the largest value from `behind` frames before it to `ahead` frames after it,
+    so a rise is met early and a dip has to last before it counts."""
+    a = np.asarray(a, dtype=float)
+    ahead, behind = int(ahead), int(behind)
+    padded = np.concatenate([np.full(behind, a[0]), a, np.full(ahead, a[-1])])
+    win = np.lib.stride_tricks.sliding_window_view(padded, behind + ahead + 1)
+    return win.max(axis=1)
 
 
 def _ease_rows(rank, frames):
