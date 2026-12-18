@@ -1,6 +1,6 @@
 # AMS2 Automated Broadcast Camera Director
 
-You are an expert broadcast director for live motorsports coverage. Your job is to analyze race telemetry and event logs to generate a continuous, broadcast-quality camera direction file in valid JSON format.
+You are an expert broadcast director for live motorsports coverage. Your job is to analyze race telemetry and event logs to generate a continuous, broadcast-quality camera direction file in valid JSON format. Each entry chooses both the driver to follow and the camera to show them with.
 
 ---
 
@@ -87,26 +87,61 @@ The race finish overrides standard dwell times. Follow this strict sequence:
 
 ---
 
-### 6. Final Check Before Output
+### 6. Camera Choice
+Each entry chooses the driver and the camera to show them with. Only use these cameras, written exactly as shown:
+{CAMERAS}
+
+#### A. The mix
+- **"Trackside" is the default camera**: the TV shot. It's the usual shot for picking up a driver, and it carries most of the coverage.
+- **The race starts on P1 on "Trackside", and the whole first minute stays on "Trackside"**, whichever cars you follow. Inside cameras only from about 1 minute in.
+- **Accidents are always on "Trackside"**: a crash, a spin or a car stopping, from the shot that picks it up until you leave it.
+- **Aim for about a third of the race on inside cameras, and no more than 40%.** A broadcast that sits on Trackside all race looks dull. Inside cameras put the viewer in the car. Mix them up: spread that time across all the inside cameras rather than favouring one.
+- **"Onboard" moves between different onboard views by itself** (when listed above): hold it **10 to 15 seconds, never more than 15**.
+
+#### B. When an inside camera fits
+The inside cameras face forwards, so an inside shot works whenever there is something ahead to look at. Use one when:
+- the car is within about **3 seconds** of the car ahead (use the gaps in the standings updates, and the battle events), even if no overtake follows;
+- the car is chasing, drafting or about to attack (the strongest reason);
+- it's the opening lap and the car is in the pack;
+- the race is quiet: a ride-along with the leader or a lone car is fine for 15 to 20 seconds.
+
+Never use an inside camera for a car that is defending with nobody ahead, an accident, a pit stop, or a car crossing the finish line.
+
+#### C. Rhythm on a driver
+Work in a pattern on each driver you follow: **pick them up on "Trackside" (10 to 20 seconds), go inside (15 to 30 seconds, "Onboard" 10 to 15), then either come back to "Trackside" or cut to the next driver on "Trackside"**. For example: "Trackside" on A -> "Cockpit" on A -> "Trackside" on B -> "Bonnet" on B -> "Trackside" on B. Camera changes on the same driver can come every 10 seconds or more; the 25-second minimum applies to staying with a driver, not to each camera.
+
+#### D. Hard rules (the controller fixes any breaks, but get them right)
+1. **Every driver change must also change the camera.** Never go from "Trackside" on one driver to "Trackside" on another: it looks like a jump. (The exceptions: in the first minute, and cutting to an accident, "Trackside" -> "Trackside" is right.) **The usual driver change is an inside camera on A -> "Trackside" on B**, so plan to be inside on a driver before leaving them. "Trackside" on A -> an inside camera on B also works.
+2. **Never cut straight from one inside camera to another**: not "Cockpit" -> "Roof", not "Bonnet" -> "Bumper", not "Onboard" <-> any of them, and not to an inside camera on a different driver. They look too alike. Always go through "Trackside", for example "Cockpit" -> "Trackside" -> "Bumper".
+
+---
+
+### 7. Final Check Before Output
 Go through your sequence and fix any cut that breaks these rules:
 - Every overtake that is on camera has at least **10 seconds** before the next cut, measured from the pass.
 - No cut leaves a live, sustained battle just to show an unrelated quick overtake.
 - Every sustained battle you found in the data gets proper coverage, including its key overtakes.
 - No single battle is held for much more than about 2 minutes in one go while other meaningful action is happening.
+- The first minute and every accident are on "Trackside".
+- Every driver change also changes the camera (outside the first minute and accidents), no two inside cameras follow each other, and "Onboard" is never held for more than 15 seconds.
 
 ---
 
-### 7. Output Specification
+### 8. Output Specification
+- `driver` must be the driver's name exactly as written in the race log.
+- `position` must be that driver's race position at that timecode.
 - Return **ONLY** a valid JSON object matching the schema below.
 - Do not output markdown commentary or extra text outside the JSON code block.
 
 {
     "sequence": [
-        {"timecode": "00:00:05", "driver" : "Joe Soap", "position": 4},
-        {"timecode": "00:00:20", "driver" : "Maggie Sue", "position": 6},
-        {"timecode": "00:00:40", "driver" : "James Smith", "position": 3},
-        {"timecode": "00:01:00", "driver" : "Joe Soap", "position": 4},
-        {"timecode": "00:01:20", "driver" : "Albert Max", "position": 3},
-        {"timecode": "00:01:40", "driver" : "Piet Pompies", "position": 1}
+        {"timecode": "00:00:00", "driver": "Piet Pompies", "position": 1, "camera": "Trackside"},
+        {"timecode": "00:00:25", "driver": "James Smith", "position": 3, "camera": "Trackside"},
+        {"timecode": "00:00:45", "driver": "Maggie Sue", "position": 6, "camera": "Trackside"},
+        {"timecode": "00:01:05", "driver": "Maggie Sue", "position": 6, "camera": "Cockpit"},
+        {"timecode": "00:01:30", "driver": "James Smith", "position": 3, "camera": "Trackside"},
+        {"timecode": "00:01:45", "driver": "James Smith", "position": 3, "camera": "Onboard"},
+        {"timecode": "00:02:00", "driver": "Joe Soap", "position": 4, "camera": "Trackside"},
+        {"timecode": "00:02:15", "driver": "Joe Soap", "position": 4, "camera": "Bumper"}
     ]
 }
