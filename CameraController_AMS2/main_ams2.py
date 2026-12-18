@@ -41,6 +41,142 @@ def hms(seconds):
     seconds = max(0, int(seconds))
     return f"{seconds//3600:02}:{(seconds%3600)//60:02}:{seconds%60:02}"
 
+
+# AMS2's replay camera keys (1-8 on the main keyboard). Each key goes straight to its camera, so a change is one
+# press, with no cycling through the others. "inside" cameras are on or in the car: Cockpit, Roof, Bonnet and
+# Bumper look much alike, and Onboard steps through the onboard views by itself. The director never cuts straight
+# from one inside camera to another. Chase (2) is never used.
+CAMERAS = {
+    "Trackside": "external", # The TV camera
+    "Cockpit": "inside",
+    "Roof": "inside",
+    "Bonnet": "inside",
+    "Bumper": "inside",
+    "Onboard": "inside",
+}
+# All (8) is the game's own camera picker: on a driver change it moves to another camera by itself. A button
+# for the user, not a shot for the AI.
+MANUAL_CAMERAS = ["All"]
+DEFAULT_CAMERA_KEYS = {"Cockpit": "1", "Roof": "3", "Bonnet": "4", "Bumper": "5", "Onboard": "6",
+                       "Trackside": "7", "All": "8"}
+FALLBACK_CAMERA = "Trackside"
+ONBOARD_CAMERA = "Onboard"
+ONBOARD_MAX_HOLD = 15 # Seconds: Onboard keeps moving between views, so it never stays up longer
+START_TRACKSIDE = 60 # Seconds from the first shot that stay on Trackside: the opening laps are all TV
+
+
+def is_inside(camera):
+    return CAMERAS.get(camera) == "inside"
+
+
+def timecode_seconds(tc):
+    h, m, s = map(int, (tc or "0:0:0").split(":"))
+    return h * 3600 + m * 60 + s
+
+
+def enforce_camera_rules(sequence, enabled=None, crashes=None):
+    """Applies the cutting rules (as the RaceRoom controller does) to a sequence:
+    - the race starts on P1, and the opening START_TRACKSIDE seconds are all on Trackside;
+    - a crash is shown on Trackside;
+    - a camera that isn't ticked (or isn't an AMS2 camera) becomes Trackside;
+    - never cut straight from one inside camera to another: go through Trackside;
+    - every driver change also changes the camera (Trackside -> Trackside jumps between cars), except in the
+      opening minute and onto a crash, which stay on Trackside;
+    - Onboard is never held for more than ONBOARD_MAX_HOLD seconds.
+    Entries without a camera (older sequences) only switch driver and get no camera rules.
+
+    crashes: [(start, end, {driver names})] of the race's major incidents: a shot on one of those cars while it
+    happens is on Trackside, as is any shot the incident cuts added.
+    Returns the fixed sequence and a list of the changes made.
+    """
+    allowed = {c for c in (enabled or CAMERAS) if c in CAMERAS} | {FALLBACK_CAMERA}
+    inside = [c for c in CAMERAS if c in allowed and is_inside(c)]
+    uses = {c: 0 for c in inside}
+
+    def fresh_inside(exclude=None):
+        """The inside camera used least so far, to keep the mix varied."""
+        pool = [c for c in inside if c != exclude]
+        return min(pool, key=lambda c: uses[c]) if pool else None
+
+    seq = sorted((dict(item) for item in sequence), key=lambda item: timecode_seconds(item["timecode"]))
+    times = [timecode_seconds(item["timecode"]) for item in seq]
+    race_start = times[0] if times else 0
+    changes = []
+
+    def crash_shot(i):
+        if seq[i].get("incident"):
+            return True
+        shot_end = times[i + 1] if i + 1 < len(seq) else float("inf")
+        return any(seq[i].get("driver") in names and times[i] < until and shot_end > begin
+                   for begin, until, names in crashes or [])
+
+    # The race starts on the leader (a crash at the lights still gets its cut: playback starts on P1 anyway)
+    first = seq[0] if seq else {}
+    if first.get("position") is not None and str(first["position"]) != "1" and not first.get("incident"):
+        leader = next((item.get("driver") for item, t in zip(seq, times)
+                       if str(item.get("position")) == "1" and t < race_start + START_TRACKSIDE), "P1")
+        changes.append(f"{first['timecode']}: the race starts on P1 ({leader}), not {first.get('driver')} "
+                       f"(P{first['position']})")
+        seq[0] = dict(first, driver=leader, position=1)
+
+    fixed = []
+    previous, previous_driver = None, None
+    for i, item in enumerate(seq):
+        camera = item.get("camera")
+        driver = item.get("driver")
+        tc = item.get("timecode")
+        tv_only = None
+        if camera:
+            if camera not in allowed:
+                changes.append(f"{tc}: camera '{camera}' isn't in use -> {FALLBACK_CAMERA}")
+                camera = FALLBACK_CAMERA
+            if times[i] < race_start + START_TRACKSIDE:
+                tv_only = "the opening minute"
+            elif crash_shot(i):
+                tv_only = "a crash"
+            if tv_only and camera != FALLBACK_CAMERA:
+                changes.append(f"{tc}: {camera} in {tv_only} -> {FALLBACK_CAMERA}")
+                camera = FALLBACK_CAMERA
+            if camera == previous and driver == previous_driver and not item.get("incident"):
+                continue # The same shot again: nothing to change
+        if camera and previous and is_inside(previous) and is_inside(camera):
+            if driver == previous_driver:
+                # Same car: stay on the inside camera already showing rather than cutting out and back
+                changes.append(f"{tc}: {previous} -> {camera} is inside to inside -> stays on {previous}")
+                continue
+            changes.append(f"{tc}: {previous} -> {camera} is inside to inside -> {FALLBACK_CAMERA}")
+            camera = FALLBACK_CAMERA
+        if camera and camera == previous and driver != previous_driver and not is_inside(camera) and not tv_only:
+            swap = fresh_inside()
+            if swap:
+                changes.append(f"{tc}: {camera} -> {camera} on a new driver -> {swap}")
+                camera = swap
+        if camera:
+            item["camera"] = camera
+            previous = camera
+            if camera in uses:
+                uses[camera] += 1
+        previous_driver = driver
+        fixed.append(item)
+
+    for i, item in enumerate(fixed):
+        if item.get("camera") != ONBOARD_CAMERA:
+            continue
+        end = timecode_seconds(fixed[i + 1]["timecode"]) if i + 1 < len(fixed) else None
+        held = None if end is None else end - timecode_seconds(item["timecode"])
+        if held is not None and held <= ONBOARD_MAX_HOLD:
+            continue
+        swap = fresh_inside(exclude=ONBOARD_CAMERA)
+        how_long = "to the end" if held is None else f"{held}s"
+        if swap:
+            changes.append(f"{item['timecode']}: {ONBOARD_CAMERA} held {how_long} (over {ONBOARD_MAX_HOLD}s) -> {swap}")
+            item["camera"] = swap
+            uses[swap] += 1
+        else:
+            changes.append(f"{item['timecode']}: {ONBOARD_CAMERA} held {how_long} (over {ONBOARD_MAX_HOLD}s), "
+                           "but no other inside camera is ticked")
+    return fixed, changes
+
 # Disable pydirectinput's safety pause and failsafe
 pydirectinput.PAUSE = 0.01
 pydirectinput.FAILSAFE = False
@@ -49,7 +185,7 @@ class AMS2CameraController:
     def __init__(self, root):
         self.root = root
         self.root.title("AMS2 Camera Controller")
-        self.root.geometry("400x850")
+        self.root.geometry("400x1000")
         self.root.attributes("-topmost", True)
         
         self.keyboard = Controller()
@@ -70,6 +206,8 @@ class AMS2CameraController:
         self.next_change = None # (sequence second, description) of the camera change coming up
 
         self.current_driver = None
+        self.current_camera = None # The game never reports it: the last camera key pressed
+        self.camera_display = tk.StringVar(value="Camera: (unknown)")
         self.is_paused = False
         self.pause_start_time = None
         
@@ -131,22 +269,25 @@ class AMS2CameraController:
                 "step_gap": 0.05,
                 "max_participants": 32,
                 "auto_sync_replay": True, # Correct the offset from the AMS2 replay clock once past the green
+                "camera_keys": dict(DEFAULT_CAMERA_KEYS),
+                "camera_delay": 0.02, # Seconds from selecting a new driver to pressing its camera key
                 "gemini_model": camera_gemini.DEFAULT_MODEL,
                 "gemini_thinking_level": camera_gemini.DEFAULT_THINKING,
                 "api_key": ""
-            }
+            },
+            "cameras": {name: True for name in CAMERAS}, # Ticked: offered to Gemini
         }
+        cfg = {}
         if os.path.exists(self.config_file):
             try:
                 with open(self.config_file, "r", encoding="utf-8") as f:
                     cfg = json.load(f)
-                    # Merge defaults
-                    for k, v in defaults["settings"].items():
-                        if k not in cfg["settings"]:
-                            cfg["settings"][k] = v
-                    return cfg
             except: pass
-        return defaults
+        settings = {**defaults["settings"], **cfg.get("settings", {})}
+        settings["camera_keys"] = {**DEFAULT_CAMERA_KEYS, **settings.get("camera_keys", {})}
+        cameras = {**defaults["cameras"], **cfg.get("cameras", {})}
+        cameras[FALLBACK_CAMERA] = True # Always in use: the start, incidents and every way out of an inside camera
+        return {"settings": settings, "cameras": {k: v for k, v in cameras.items() if k in CAMERAS}}
 
     def save_config(self):
         with open(self.config_file, "w", encoding="utf-8") as f:
@@ -184,6 +325,11 @@ class AMS2CameraController:
         self.max_ent.insert(0, str(self.data["settings"]["max_participants"]))
         self.max_ent.pack(side=tk.LEFT, padx=2)
         ttk.Button(row2, text="Save Settings", command=self.update_settings).pack(side=tk.RIGHT, padx=2)
+
+        # Cameras
+        self.cam_f = ttk.LabelFrame(self.main_frame, text="Cameras")
+        self.cam_f.pack(fill=tk.X, pady=5)
+        self.render_cameras()
 
         # Quick Sync
         sync_f = ttk.LabelFrame(self.main_frame, text="Sync Tools")
@@ -281,6 +427,8 @@ class AMS2CameraController:
         text = item.get("driver", "Unknown")
         if item.get("position") is not None:
             text += f" (P{item['position']})"
+        if item.get("camera"):
+            text += f" - {item['camera']}"
         return text
 
     def update_settings(self):
@@ -307,6 +455,58 @@ class AMS2CameraController:
         self.log_text.see(tk.END)
         self.log_text.config(state="disabled")
 
+    # ------------------------------------------------------------------ camera panel
+
+    def enabled_cameras(self):
+        return [name for name in CAMERAS if self.data["cameras"].get(name)]
+
+    def render_cameras(self):
+        for w in self.cam_f.winfo_children():
+            w.destroy()
+        ttk.Label(self.cam_f, textvariable=self.camera_display, font=("Helvetica", 9, "bold")).pack(anchor="w", padx=2)
+        keys = self.data["settings"]["camera_keys"]
+        ttk.Style().configure("Camera.TButton", padding=(2, 2))
+        grid = ttk.Frame(self.cam_f); grid.pack(fill=tk.X, pady=2)
+        names = sorted(list(CAMERAS) + MANUAL_CAMERAS, key=lambda n: keys.get(n, "9")) # In key order, 1 to 8
+        for i, name in enumerate(names):
+            ttk.Button(grid, text=f"{keys.get(name, '?')}  {name}", style="Camera.TButton",
+                       command=lambda n=name: self.select_camera(n)).grid(row=i // 4, column=i % 4, sticky="ew", padx=1, pady=1)
+        for col in range(4):
+            grid.columnconfigure(col, weight=1, uniform="cam")
+        ttk.Label(self.cam_f, text="Gemini may use (Trackside always; never two inside cameras in a row):",
+                  font=("Helvetica", 8), wraplength=380).pack(anchor="w", padx=2, pady=(4, 0))
+        ticks = ttk.Frame(self.cam_f); ticks.pack(fill=tk.X, pady=2)
+        for i, name in enumerate(c for c in CAMERAS if is_inside(c)):
+            var = tk.BooleanVar(value=self.data["cameras"].get(name, False))
+            ttk.Checkbutton(ticks, text=name, variable=var,
+                            command=lambda n=name, v=var: self._toggle_camera(n, v.get())).grid(
+                row=0, column=i, sticky="w", padx=2)
+
+    def _toggle_camera(self, name, enabled):
+        self.data["cameras"][name] = enabled
+        self.save_config()
+
+    def select_camera(self, name):
+        threading.Thread(target=self._apply_shot, args=(None, name), daemon=True).start()
+
+    def _crash_windows(self):
+        """The race's major incidents as (start, hold until, {drivers}), for the camera rules to show on Trackside."""
+        if not self.preloaded_input_file:
+            return []
+        try:
+            return [(inc["start"], inc["hold_until"], set(inc["drivers"]) | {inc["driver"]})
+                    for inc in incidents.find_incidents(self.preloaded_input_file) if inc["major"]]
+        except Exception as e:
+            self.log_message(f"Crash check skipped: {e}")
+            return []
+
+    def _camera_list_for_prompt(self):
+        inside = [c for c in self.enabled_cameras() if is_inside(c)]
+        lines = [f'- Outside: "{FALLBACK_CAMERA}"']
+        if inside:
+            lines.append("- Inside (on or in the car): " + ", ".join(f'"{c}"' for c in inside))
+        return "\n".join(lines)
+
     def load_sequence_file(self):
         path = filedialog.askopenfilename(filetypes=[("JSON files", "*.json")])
         if not path: return
@@ -317,7 +517,10 @@ class AMS2CameraController:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 if "sequence" in data:
-                    self.sequence_data = data["sequence"]
+                    self.sequence_data, changes = enforce_camera_rules(data["sequence"], self.enabled_cameras(),
+                                                                          self._crash_windows())
+                    for change in changes:
+                        self.log_message(f"Camera rule: {change}")
                     self.play_btn.config(state="normal")
                     self.status_msg.set(f"Loaded: {os.path.basename(path)}")
                     if (self.sequence_data and racefiles.log_green_flag(self.preloaded_input_file) is None
@@ -403,7 +606,7 @@ class AMS2CameraController:
         try:
             prompt_file = "Prompt.txt" # Always use root Prompt.txt
             with open(prompt_file, 'r', encoding='utf-8') as f:
-                prompt_text = f.read()
+                prompt_text = f.read().replace("{CAMERAS}", self._camera_list_for_prompt())
         except Exception as e:
             messagebox.showerror("Error", f"Failed to read Prompt.txt: {e}")
             return
@@ -478,15 +681,19 @@ class AMS2CameraController:
     def _on_gemini_answer(self, result_text):
         try:
             json_data = camera_gemini.extract_json(result_text)
-            # Cut to the major incidents the AI's plan missed
+            # Cut to the major incidents the AI's plan missed (on Trackside; the rules below fix any jumps)
             json_data["sequence"], cuts = incidents.add_incident_cuts(
-                json_data.get("sequence", []), self.preloaded_input_file)
+                json_data.get("sequence", []), self.preloaded_input_file, camera=FALLBACK_CAMERA)
             for cut in cuts:
                 self.log_message(f"Incident: {cut}")
             # Keep cuts out of the middle of overtakes on the cars on screen
             json_data["sequence"], moved = incidents.protect_overtakes(json_data["sequence"], self.preloaded_input_file)
             for move in moved:
                 self.log_message(f"Overtake: {move}")
+            json_data["sequence"], changes = enforce_camera_rules(json_data["sequence"], self.enabled_cameras(),
+                                                                      self._crash_windows())
+            for change in changes:
+                self.log_message(f"Camera rule: {change}")
 
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             output_filename = camera_gemini.output_path("camera_sequence", f"camera_sequence_ams2_{timestamp}.json")
@@ -500,6 +707,8 @@ class AMS2CameraController:
     @staticmethod
     def _note_text(item):
         text = f"Watching {item.get('driver', 'Unknown')} (P{item.get('position')})"
+        if item.get("camera"):
+            text += f" - {item['camera']} camera"
         if item.get("incident"):
             text += f" - incident: {item['incident']}"
         return text
@@ -599,6 +808,7 @@ class AMS2CameraController:
         self.is_playing_sequence = True
         self.is_paused = False
         self.playback_start_time = datetime.now()
+        self.current_driver = None # Whatever the replay shows now, the first entry selects its car
         
         # Create session log file
         now = datetime.now()
@@ -673,6 +883,10 @@ class AMS2CameraController:
         if not self.recorder.start():
             self._sequence_cancelled()
             return
+        # Before the start: the leader on Trackside, ready for the lights
+        leader = next((item.get("driver") for item in self.sequence_data if str(item.get("position")) == "1"), None)
+        cameras = any(item.get("camera") for item in self.sequence_data)
+        self._apply_shot(1, FALLBACK_CAMERA if cameras else None, leader)
         self.playback_start_time = datetime.now() # After the recording started, so no replay is missed
         self.recorder.mark(self._log_now)
         self.status_msg.set("Running...")
@@ -735,48 +949,76 @@ class AMS2CameraController:
     def _execute_item(self, item):
         driver = item.get("driver", "Unknown")
         pos = item.get("position")
+        camera = item.get("camera")
         tc = item.get("timecode", "00:00:00")
-        
-        if pos is not None:
-            self.log_message(f"Switching to {driver} (P{pos})")
-            self._save_director_note(tc, self._note_text(item))
-            threading.Thread(target=self._switch_driver, args=(pos,), daemon=True).start()
-        else:
+        self._save_director_note(tc, self._note_text(item))
+        # A camera change on the same car stays on it; older sequences without cameras re-select every entry
+        new_driver = pos is not None and (not camera or driver != self.current_driver)
+        if pos is None and driver != self.current_driver:
             self.log_message(f"Warning: No position for {driver}")
+        if not new_driver and (not camera or camera == self.current_camera):
+            return
+        threading.Thread(target=self._apply_shot, args=(pos if new_driver else None, camera, driver),
+                         daemon=True).start()
 
-    def _switch_driver(self, position):
+    def _apply_shot(self, position, camera, driver=None):
+        """Selects the driver at `position` (None: stay on this car), then presses the camera key straight
+        away, so the new car shows on the old camera for a frame or two at most."""
         with self.logic_lock:
             if not self.focus_target_window():
                 self.log_message("Error: AMS2 window not found")
                 return
-            
             time.sleep(0.1)
-            hold = self.data["settings"]["hold_time"]
-            gap = self.data["settings"]["step_gap"]
-            max_p = self.data["settings"]["max_participants"]
-            
-            # 1. Reset to Top (P1)
-            for _ in range(max_p):
-                pydirectinput.keyDown('up')
-                time.sleep(hold)
-                pydirectinput.keyUp('up')
-                time.sleep(gap)
-            
-            # 2. Move Down to Position
-            moves = int(position) - 1
-            if moves > 0:
-                for _ in range(moves):
-                    pydirectinput.keyDown('down')
-                    time.sleep(hold)
-                    pydirectinput.keyUp('down')
-                    time.sleep(gap)
-            
-            # 3. Select
-            pydirectinput.keyDown('enter')
+            if position is not None:
+                self.log_message(f"Switching to {driver} (P{position})")
+                self._switch_driver(position)
+                self.current_driver = driver
+                if camera:
+                    time.sleep(float(self.data["settings"]["camera_delay"]))
+            if camera:
+                self._press_camera(camera)
+
+    def _press_camera(self, camera):
+        key = self.data["settings"]["camera_keys"].get(camera)
+        if not key:
+            self.log_message(f"No key for the {camera} camera")
+            return
+        hold = self.data["settings"]["hold_time"]
+        pydirectinput.keyDown(key)
+        time.sleep(hold)
+        pydirectinput.keyUp(key)
+        self.current_camera = camera
+        self.camera_display.set(f"Camera: {camera}")
+        self.log_message(f"Camera: {camera}")
+
+    def _switch_driver(self, position):
+        """Walks the replay's driver list to `position` and selects it. The window must already be in front."""
+        hold = self.data["settings"]["hold_time"]
+        gap = self.data["settings"]["step_gap"]
+        max_p = self.data["settings"]["max_participants"]
+
+        # 1. Reset to Top (P1)
+        for _ in range(max_p):
+            pydirectinput.keyDown('up')
             time.sleep(hold)
-            pydirectinput.keyUp('enter')
-            
-            self.log_message(f"Selected P{position}")
+            pydirectinput.keyUp('up')
+            time.sleep(gap)
+
+        # 2. Move Down to Position
+        moves = int(position) - 1
+        if moves > 0:
+            for _ in range(moves):
+                pydirectinput.keyDown('down')
+                time.sleep(hold)
+                pydirectinput.keyUp('down')
+                time.sleep(gap)
+
+        # 3. Select
+        pydirectinput.keyDown('enter')
+        time.sleep(hold)
+        pydirectinput.keyUp('enter')
+
+        self.log_message(f"Selected P{position}")
 
     def focus_target_window(self):
         target = self.target_window_name.get()
