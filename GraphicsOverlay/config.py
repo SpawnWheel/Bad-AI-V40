@@ -198,7 +198,10 @@ def relative_path(path):
     if not path:
         return ''
     try:
-        rel = os.path.relpath(path, APP_ROOT)
+        # A path already relative to the app stays as it is: relpath would read it from the working folder (the
+        # launcher runs Graphics setup in GraphicsOverlay, which made Graphics/Logos/x.png into a missing
+        # GraphicsOverlay/Graphics/Logos/x.png)
+        rel = os.path.relpath(resolve_path(path), APP_ROOT)
         if not rel.startswith('..'):
             return rel.replace('\\', '/')
     except ValueError:
@@ -563,6 +566,21 @@ def car_image_is_car(d):
     return bool(d.get('logo'))
 
 
+def repair_image_paths(drivers):
+    """Fixes logos and car images saved as GraphicsOverlay/Graphics/... (a bug in giving several drivers one logo
+    at once) back to Graphics/..., when only the fixed path exists. Returns how many changed."""
+    fixed = 0
+    bad = os.path.basename(os.path.dirname(os.path.abspath(__file__))) + '/'
+    for d in drivers.values():
+        for key in ('logo', 'car_image'):
+            p = (d.get(key) or '').replace('\\', '/')
+            if p.startswith(bad) and not os.path.exists(resolve_path(p)) \
+                    and os.path.exists(resolve_path(p[len(bad):])):
+                d[key] = p[len(bad):]
+                fixed += 1
+    return fixed
+
+
 def move_logos_out_of_car_image(drivers):
     """Before the Logo field existed, team logos were set as the car image. Moves such a logo into the empty
     Logo field, so the car image only ever holds a car. Returns how many moved."""
@@ -620,6 +638,7 @@ def recorded_entries(project_path):
 def ensure_drivers(cfg, roster, entries=None):
     """Adds every log name to cfg['drivers']. entries (RaceRoom's recorded entry list) fills in a
     blank team, car number and make, and replaces those of a driver saved in another make."""
+    repair_image_paths(cfg['drivers'])
     move_logos_out_of_car_image(cfg['drivers'])
     files = list_images(CAR_PREVIEW_DIR)
     for name in roster:
