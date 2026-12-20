@@ -8,6 +8,8 @@ import json
 import os
 import re
 
+import gemini_models
+
 from . import config as gcfg
 from . import focus
 from .race_data import commentator_names, fmt_clock, norm_key, parse_clock, read_commentary
@@ -618,21 +620,28 @@ Rules:
 Reply with ONLY this JSON:
 {{"title": "a short heading for the box, at most 4 words, e.g. THE COMMENTARY TEAM", "text": "the paragraph"}}"""
 
+COMMENTATOR_INFO_SCHEMA = {
+    'type': 'object',
+    'properties': {'title': {'type': 'string'}, 'text': {'type': 'string'}},
+    'required': ['title', 'text'],
+}
 
-def make_gemini_searcher(api_key, model, thinking_level='MEDIUM', max_tokens=8192):
-    """Like make_gemini_asker, but the model can search the web (Google Search grounding). Replies in text."""
+
+def make_gemini_searcher(api_key, model, thinking_level='MEDIUM', max_tokens=32768, schema=None):
+    """Like make_gemini_asker, but the model can search the web (Google Search grounding). Replies in text, or in JSON
+    of the given schema (Gemini 3 and later; older models can't combine the two)."""
     from google import genai
     from google.genai import types
 
     client = genai.Client(api_key=api_key)
 
     def ask(prompt):
-        thinking = None
-        if not model.lower().startswith(('gemini-1', 'gemini-2')) and thinking_level.upper() != 'NONE':
-            thinking = types.ThinkingConfig(thinking_level=thinking_level.upper())
+        level = gemini_models.thinking_level(model, thinking_level)
+        thinking = types.ThinkingConfig(thinking_level=level) if level else None
+        as_json = {'response_mime_type': 'application/json', 'response_json_schema': schema} if schema and level else {}
         resp = client.models.generate_content(
             model=model, contents=prompt,
-            config=types.GenerateContentConfig(max_output_tokens=max_tokens, thinking_config=thinking,
+            config=types.GenerateContentConfig(max_output_tokens=max_tokens, thinking_config=thinking, **as_json,
                                                tools=[types.Tool(google_search=types.GoogleSearch())]))
         return resp.text or ''
 
@@ -659,9 +668,8 @@ def make_gemini_asker(api_key, model, thinking_level='MEDIUM', max_tokens=32768)
     client = genai.Client(api_key=api_key)
 
     def ask(prompt):
-        thinking = None
-        if not model.lower().startswith(('gemini-1', 'gemini-2')) and thinking_level.upper() != 'NONE':
-            thinking = types.ThinkingConfig(thinking_level=thinking_level.upper())
+        level = gemini_models.thinking_level(model, thinking_level)
+        thinking = types.ThinkingConfig(thinking_level=level) if level else None
         resp = client.models.generate_content(
             model=model, contents=prompt,
             config=types.GenerateContentConfig(max_output_tokens=max_tokens, thinking_config=thinking,

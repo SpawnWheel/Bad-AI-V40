@@ -6,6 +6,7 @@ import subprocess
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+import gemini_models
 import racefiles
 from racefiles import race_file
 from . import pipeline
@@ -591,14 +592,16 @@ class RaceScreen(tk.Frame):
         if not aliases:
             result.config(text="The race log has no starting grid to match the names to.", fg=t.WARNING)
             return
-        model = self.app.settings.get("gemini_model") or "gemini-4-hydrogen"
+        model = self.app.settings.get("gemini_model") or gemini_models.DEFAULT_MODEL
+        thinking = gemini_models.step_thinking(self.app.settings, "details")
         result.config(text="Reading the screenshot with the AI…", fg=t.INFO)
         import threading
         from . import qualifying_ai
 
         def work():
             try:
-                rows, unmatched, _, countries = qualifying_ai.read_screenshot(image, aliases, api_key, model)
+                rows, unmatched, _, countries = qualifying_ai.read_screenshot(image, aliases, api_key, model,
+                                                                                 thinking)
                 self.after(0, lambda: self._screenshot_read(rows, unmatched, aliases, result, countries))
             except Exception as e:
                 msg = f"The AI couldn't read the screenshot: {e}"

@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from PIL import Image, ImageTk  # noqa: E402
 
+import gemini_models  # noqa: E402
 from GraphicsOverlay import config as gcfg  # noqa: E402
 from GraphicsOverlay import creator  # noqa: E402
 from GraphicsOverlay import race_data  # noqa: E402
@@ -841,8 +842,9 @@ class GraphicsSetup:
         if not api_key:
             messagebox.showwarning("No API key", "Set the Gemini API key in the launcher Settings first.")
             return None
-        model = os.environ.get("GEMINI_MODEL_NAME") or self._launcher_setting('gemini_model') or 'gemini-4-hydrogen'
-        return api_key, model
+        model = os.environ.get("GEMINI_MODEL_NAME") or self._launcher_setting('gemini_model') or gemini_models.DEFAULT_MODEL
+        thinking = gemini_models.step_thinking({'thinking_levels': self._launcher_setting('thinking_levels')}, 'details')
+        return api_key, model, thinking
 
     def ai_guess_countries(self):
         """Asks which way to set the countries: from screenshots of the driver list with its flags (any number,
@@ -962,14 +964,14 @@ class GraphicsSetup:
             try:
                 if shots:
                     from launcher_app import qualifying_ai
-                    seen = qualifying_ai.read_flags(shots, aliases, gem[0], gem[1])
+                    seen = qualifying_ai.read_flags(shots, aliases, *gem)
                 if guess:
                     blank = [n for n in self.race.drivers
                              if n not in seen and not (drivers[n].get('country') or '').strip()]
                     # The display name reads better than a log name with a team tag
                     shown = {(drivers[n].get('display') or n): n for n in blank}
                     if shown:
-                        ask = creator.make_gemini_asker(gem[0], gem[1], 'LOW', 4096)
+                        ask = creator.make_gemini_asker(*gem)
                         guesses = creator.ai_guess_countries(list(shown), ask)
             except Exception as e:
                 error = str(e)
@@ -1181,14 +1183,13 @@ class GraphicsSetup:
         gem = self._gemini()
         if not gem:
             return
-        api_key, model = gem
         # The championship's notes (carried over from race to race) and this race's
         notes = gcfg.racefiles.notes_for_ai(self.project_path)
         self.set_status("Asking the AI to read the championship and race notes…")
 
         def work():
             try:
-                ask = creator.make_gemini_asker(api_key, model, 'LOW', 8192)
+                ask = creator.make_gemini_asker(*gem)
                 info = creator.ai_driver_info(self.race.drivers, notes, ask)
                 n = creator.merge_driver_info(self.cfg, info)
                 self.root.after(0, lambda: (self.refresh_driver_tree(), self.schedule_preview(),

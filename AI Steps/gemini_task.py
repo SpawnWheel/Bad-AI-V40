@@ -1,7 +1,12 @@
 import os
 import sys
-from google import genai
-from google.genai import types
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from google import genai  # noqa: E402
+from google.genai import types  # noqa: E402
+
+import gemini_models  # noqa: E402
 
 # Prompt folder -> the race file holding what that step wrote last time
 PREVIOUS_OUTPUT = {"Commentary": "08_commentary.txt", "Refined Filtering": "06_events_spiced.txt"}
@@ -191,26 +196,21 @@ def run_ai_step():
 
     # 6. Call the Model using the google-genai SDK
     client = genai.Client(api_key=api_key)
-    model_name = os.environ.get('GEMINI_MODEL_NAME', 'gemini-4-hydrogen')
+    model_name = os.environ.get('GEMINI_MODEL_NAME', gemini_models.DEFAULT_MODEL)
     
-    # Resolve Max Output Tokens (default 65536 to prevent truncation on long races)
-    max_tokens_env = os.environ.get("GEMINI_MAX_OUTPUT_TOKENS")
-    try:
-        max_output_tokens = int(max_tokens_env) if max_tokens_env else 65536
-    except ValueError:
-        max_output_tokens = 65536
+    # Thinking and answer together; high enough that a long race isn't cut off
+    max_output_tokens = gemini_models.output_tokens(model_name, os.environ.get("GEMINI_MAX_OUTPUT_TOKENS"))
 
     # Resolve Thinking Config (Gemini 3 and later take a thinking level)
     thinking_config = None
-    supports_level = not model_name.lower().startswith(("gemini-1", "gemini-2"))
-    thinking_level = os.environ.get("GEMINI_THINKING_LEVEL", "MEDIUM").upper()
-    if supports_level and thinking_level != "NONE":
+    thinking_level = gemini_models.thinking_level(model_name, os.environ.get("GEMINI_THINKING_LEVEL"))
+    if thinking_level:
         thinking_config = types.ThinkingConfig(
             include_thoughts=True, 
             thinking_level=thinking_level
         )
 
-    print(f"Using model: {model_name} (Thinking: {thinking_level if (supports_level and thinking_level != 'NONE') else 'OFF'}, Max Output Tokens: {max_output_tokens:,})")
+    print(f"Using model: {model_name} (Thinking: {thinking_level or 'model default'}, Max Output Tokens: {max_output_tokens:,})")
     print(f"Using prompt: {os.path.basename(prompt_file)}")
     print("Generating...\n")
 
@@ -262,7 +262,7 @@ def run_ai_step():
 
         if finish_reason and "MAX_TOKENS" in str(finish_reason):
             print(f"\n[WARNING] Output generation stopped early because it hit the token limit (finish_reason={finish_reason})!")
-            print(f"[WARNING] You may need to increase GEMINI_MAX_OUTPUT_TOKENS or shorten the race log.\n")
+            print(f"[WARNING] Raise Max output tokens in the launcher's Settings, or shorten the race log.\n")
 
         final_text = "".join(full_content)
         

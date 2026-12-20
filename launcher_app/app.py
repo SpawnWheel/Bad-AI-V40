@@ -9,6 +9,7 @@ import traceback
 import webbrowser
 from tkinter import messagebox
 
+import gemini_models
 import racefiles
 from . import pipeline
 from . import theme as t
@@ -89,10 +90,12 @@ class App:
     def videos_folder(self):
         return self.settings.get("videos_folder") or os.path.join(os.path.expanduser("~"), "Videos")
 
-    def ai_env(self):
+    def ai_env(self, sid=None):
+        """The Gemini settings for a program the launcher starts; sid = the replay step it runs, if any."""
         s = self.settings
-        env = {"GEMINI_MAX_OUTPUT_TOKENS": str(s.get("gemini_max_output_tokens", 65536)),
-               "GEMINI_THINKING_LEVEL": str(s.get("gemini_thinking_level", "MEDIUM"))}
+        env = {"GEMINI_MAX_OUTPUT_TOKENS": str(s.get("gemini_max_output_tokens", gemini_models.DEFAULT_OUTPUT_TOKENS))}
+        if sid in gemini_models.STEP_THINKING:
+            env["GEMINI_THINKING_LEVEL"] = gemini_models.step_thinking(s, sid)
         if s.get("gemini_api_key"):
             env["GEMINI_API_KEY"] = s["gemini_api_key"]
         if s.get("gemini_model"):
@@ -381,7 +384,7 @@ class App:
         if step["kind"] == "auto":
             pipeline.keep_history(folder, sid)
         args, cwd, env = pipeline.command(folder, sid)
-        env.update(self.ai_env())
+        env.update(self.ai_env(sid))
         if step.get("prompt_folder"):
             env["GEMINI_PROMPT_FILE"] = pipeline.prompt_path(step, self.prompt_choice(sid))
         if step.get("race_notes") is False:

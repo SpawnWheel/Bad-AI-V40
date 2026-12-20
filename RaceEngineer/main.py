@@ -1,7 +1,7 @@
 """
 AI Race Engineer - Main Application Entry Point
 Connects to Automobilista 2 or RaceRoom shared memory (auto-detected), monitors race telemetry,
-and provides live radio engineering powered by Gemini Hydrogen and Gemini 3.8 Flash TTS,
+and provides live radio engineering powered by Gemini Helium and Gemini 3.8 Flash TTS,
 with a fully config-driven engineer persona (accent, personality, voice) and situational emotions.
 """
 
@@ -117,7 +117,7 @@ class RaceEngineerApp:
         # 2. Subsystems
         self.brain = RaceEngineerBrain(
             api_key=self.api_key,
-            model_name=gemini_cfg.get("thinking_model", "gemini-4-hydrogen"),
+            model_name=gemini_cfg.get("thinking_model", "gemini-helium"),
             personality=self.personality,
             accent=self.accent,
             delivery=self.delivery,
@@ -584,7 +584,7 @@ class RaceEngineerApp:
         self._running = True
 
         print("=" * 65)
-        print(">>>  AI RACE ENGINEER - AUTOMOBILISTA 2 / RACEROOM (GEMINI HYDROGEN)")
+        print(">>>  AI RACE ENGINEER - AUTOMOBILISTA 2 / RACEROOM (GEMINI HELIUM)")
         print(f">>>  ENGINEER: {self.persona.display_name} | {self.gender.capitalize()} {self.accent} | EMOTION: {self.emotion_mode.capitalize()} ({self.persona.expressiveness})")
         print(f">>>  VOICE: {self.tts.primary_model} | mode: {self.persona.voice.mode} | streaming: {'ON' if self.streaming_enabled else 'OFF'}")
         print(f">>>  VOICE BUDGET: {self.tts_budget.summary()} | lap-end updates: {'ON' if self.proactive_updates else 'OFF'}")

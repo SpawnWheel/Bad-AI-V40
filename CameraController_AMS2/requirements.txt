@@ -1,4 +1,4 @@
 pynput
 pydirectinput
 PyGetWindow
-google-genai
+google-genai>=3.3.0

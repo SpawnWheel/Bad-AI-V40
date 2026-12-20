@@ -113,7 +113,7 @@ class TestBrainLLMUsage(unittest.TestCase):
 
         # Non-routine event on main model; 429 -> fallback model
         def side(model, contents, config):
-            if model == "gemini-4-hydrogen":
+            if model == "gemini-helium":
                 raise Exception("429 RESOURCE_EXHAUSTED")
             return ok
         b.client.models.generate_content.side_effect = side
@@ -121,6 +121,22 @@ class TestBrainLLMUsage(unittest.TestCase):
         text, _, _ = b.generate_event_advice(ev2, "ctx")
         self.assertEqual(text, "Five minutes left.")
         self.assertEqual(b.client.models.generate_content.call_args.kwargs["model"], "gemini-3.5-flash")
+
+    def test_routine_events_think_less_on_the_main_model(self):
+        b = _brain(fast_thinking_level="MINIMAL")
+        b.client.models.generate_content.return_value = _resp(
+            {"intent": "alert", "emotion": "brisk", "delivery": "quick", "response": "Five minutes left."})
+
+        def level_sent(event_type):
+            b.generate_event_advice(RaceEvent(event_type, EventPriority.HIGH, 0.0, "event"), "ctx")
+            kw = b.client.models.generate_content.call_args.kwargs
+            self.assertEqual(kw["model"], b.model_name)
+            return kw["config"].thinking_config.thinking_level.value
+
+        self.assertEqual(level_sent(EventType.TIME_WARNING_5MIN), "MINIMAL")
+        self.assertEqual(level_sent(EventType.BOX_THIS_LAP), "LOW")
+        b.model_name = "gemini-4-hydrogen"  # has no MINIMAL
+        self.assertEqual(level_sent(EventType.TIME_WARNING_5MIN), "LOW")
 
     def test_usage_accounting(self):
         b = _brain()

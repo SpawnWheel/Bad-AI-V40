@@ -143,15 +143,16 @@ Then launch AMS2 and start driving! The app will automatically connect as soon a
 
 | Setting | Description | Default |
 |---|---|---|
-| `gemini.thinking_model` | AI model for race analysis and voice Q&A | `gemini-3.8-flash` |
-| `gemini.temperature` | Wording creativity (Gemini 3.x is tuned for 1.0) | `1.0` |
+| `gemini.thinking_model` | AI model for race analysis and voice Q&A | `gemini-helium` |
+| `gemini.thinking_level` | Thinking for race analysis and voice Q&A (`MINIMAL` to `XHIGH`) | `LOW` |
+| `gemini.fast_thinking_level` | Thinking for routine proactive calls and the fallback model | `MINIMAL` |
 | `streaming.enabled` | Stream LLM text + TTS audio, speak on first chunk | `true` |
 | `streaming.split_first_sentence` | Start speaking after the first full sentence | `true` |
 | `streaming.min_first_sentence_words` | Never split off shorter fragments | `5` |
 | `streaming.prebuffer_ms` | Audio buffered before playback starts | `150` |
 | `gemini.structured_output` | JSON replies with intent + notebook | `true` |
 | `gemini.scoped_system_prompt` | Only send the current session's rules | `true` |
-| `gemini.fast_model` | Cheaper model for routine proactive calls (`""` = off) | `""` |
+| `gemini.fast_model` | Cheaper model for routine proactive calls (`""` = `thinking_model`) | `""` |
 | `gemini.fallback_model` | Retry model on quota/overload (`""` = off) | `""` |
 | `gemini.request_timeout_sec` | Abandon hung LLM calls after this long | `20` |
 | `engineer.notebook_size` | Facts the engineer keeps in his notebook | `8` |

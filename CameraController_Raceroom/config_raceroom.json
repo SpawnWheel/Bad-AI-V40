@@ -12,7 +12,7 @@
             "onboard": "home",
             "driving": "insert"
         },
-        "gemini_model": "gemini-4-hydrogen",
+        "gemini_model": "gemini-helium",
         "gemini_thinking_level": "HIGH",
         "api_key": ""
     },

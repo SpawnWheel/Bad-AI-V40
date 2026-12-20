@@ -329,7 +329,8 @@ Tools with their own window (Camera Director, Review & Sync, Graphics setup, the
 
 ## Settings
 
-- **Gemini (AI):** API key, the model used by the replay steps, max output tokens and thinking level.
+- **Gemini (AI):** API key, the model used by the replay steps and max output tokens.
+- **Thinking level for each step:** how long Gemini thinks in the camera director (per sim), event picking, spice, commentary, graphics plan, and screenshot and driver detail reading.
 - **Replay recordings:** the folder OBS (or your recorder) saves to, so the newest videos can be suggested. Default: your Windows *Videos* folder.
 - **OBS (recording):** how the Camera Director reaches OBS's WebSocket server to record for you. With OBS on this PC, leave the port and password blank: they're read from OBS. **Test connection** checks it. See [Set up OBS recording](#set-up-obs-recording-once).
 - **Race engineer:** persona, emotion, push-to-talk, models and strategy options. These are saved on top of `RaceEngineer\config.yaml`; anything else is edited in that file.

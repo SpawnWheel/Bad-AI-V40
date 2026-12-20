@@ -6,9 +6,11 @@ matching as pasted text (racefiles.parse_pasted_qualifying), so both end up the 
 import io
 import json
 
+import gemini_models
 import racefiles
 
 MAX_SIDE = 2400  # larger screenshots are scaled down before sending
+MAX_TOKENS = 32768  # thinking and answer together, so there is room to think on a high level
 
 PROMPT = """This image shows the drivers of a sim race: qualifying results, or the entry list or leaderboard at the \
 start of the race (a game screen, a league website, a spreadsheet or a chat post).
@@ -30,6 +32,16 @@ nickname, an initial and surname or the name without its team tag); otherwise le
 Reply with JSON only:
 {{"results": [{{"position": 1, "name_in_image": "...", "driver": "...", "best_lap": "1:42.315", "gap": "", \
 "country": "GBR"}}]}}"""
+
+
+def list_schema(key, **fields):
+    """The JSON the AI must answer with: {key: [{field: value, ...}]}, every field always present."""
+    return {"type": "object", "required": [key], "properties": {key: {"type": "array", "items": {
+        "type": "object", "properties": {f: {"type": kind} for f, kind in fields.items()}, "required": list(fields)}}}}
+
+
+RESULTS_SCHEMA = list_schema("results", position="integer", name_in_image="string", driver="string",
+                             best_lap="string", gap="string", country="string")
 
 # The codes the AI may answer with: the sporting codes on motorsport graphics, where Graphics/Flags has them
 PREFERRED_FLAGS = ("GBR", "ENG", "SCO", "WAL", "NIR", "IRL", "GER", "FRA", "ESP", "POR", "ITA", "NED", "BEL", "LUX",
@@ -73,7 +85,7 @@ def image_bytes(image):
     return buf.getvalue()
 
 
-def read_screenshot(image, aliases, api_key, model):
+def read_screenshot(image, aliases, api_key, model, thinking_level="LOW"):
     """(rows, unmatched lines, what the AI read as text, {log name: country code}) from a PIL image of qualifying
     results or the race's entry list. Rows are empty when the image has no lap times. Raises on an API error or
     an answer that isn't JSON."""
@@ -81,15 +93,15 @@ def read_screenshot(image, aliases, api_key, model):
     from google.genai import types
 
     client = genai.Client(api_key=api_key)
-    thinking = None
-    if not model.lower().startswith(("gemini-1", "gemini-2")):
-        thinking = types.ThinkingConfig(thinking_level="LOW")
+    level = gemini_models.thinking_level(model, thinking_level)
+    thinking = types.ThinkingConfig(thinking_level=level) if level else None
     resp = client.models.generate_content(
         model=model,
         contents=[types.Part.from_bytes(data=image_bytes(image), mime_type="image/png"),
                   PROMPT.format(roster=roster_text(aliases), flags=", ".join(flag_list()))],
-        config=types.GenerateContentConfig(max_output_tokens=8192, thinking_config=thinking,
-                                           response_mime_type="application/json"))
+        config=types.GenerateContentConfig(max_output_tokens=MAX_TOKENS, thinking_config=thinking,
+                                           response_mime_type="application/json",
+                                           response_json_schema=RESULTS_SCHEMA))
     data = json.loads(resp.text or "{}")
     results = data.get("results", []) if isinstance(data, dict) else data
     # As text lines, so the matching (and gap handling) is the same as for pasted results
@@ -129,8 +141,10 @@ nickname, an initial and surname or the name without its team tag); otherwise le
 Reply with JSON only:
 {{"drivers": [{{"name_in_image": "...", "driver": "...", "country": "GBR"}}]}}"""
 
+FLAGS_SCHEMA = list_schema("drivers", name_in_image="string", driver="string", country="string")
 
-def read_flags(images, aliases, api_key, model):
+
+def read_flags(images, aliases, api_key, model, thinking_level="LOW"):
     """{log name: country code} from the flags next to the names in one or more PIL images (a driver list split
     over several screenshots). Only drivers the AI matched to the roster with a flag it could see. Raises on an
     API error or an answer that isn't JSON."""
@@ -138,16 +152,16 @@ def read_flags(images, aliases, api_key, model):
     from google.genai import types
 
     client = genai.Client(api_key=api_key)
-    thinking = None
-    if not model.lower().startswith(("gemini-1", "gemini-2")):
-        thinking = types.ThinkingConfig(thinking_level="LOW")
+    level = gemini_models.thinking_level(model, thinking_level)
+    thinking = types.ThinkingConfig(thinking_level=level) if level else None
     parts = [types.Part.from_bytes(data=image_bytes(im), mime_type="image/png") for im in images]
     parts.append(FLAGS_PROMPT.format(count=len(images), roster=roster_text(aliases),
                                      flags=", ".join(flag_list())))
     resp = client.models.generate_content(
         model=model, contents=parts,
-        config=types.GenerateContentConfig(max_output_tokens=8192, thinking_config=thinking,
-                                           response_mime_type="application/json"))
+        config=types.GenerateContentConfig(max_output_tokens=MAX_TOKENS, thinking_config=thinking,
+                                           response_mime_type="application/json",
+                                           response_json_schema=FLAGS_SCHEMA))
     data = json.loads(resp.text or "{}")
     found = data.get("drivers", []) if isinstance(data, dict) else data
     flags = set(flag_files())

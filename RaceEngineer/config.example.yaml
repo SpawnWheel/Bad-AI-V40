@@ -2,17 +2,17 @@ gemini:
   # Paste your Google Gemini API key below, or leave empty and set GEMINI_API_KEY environment variable.
   # Get a free API key at: https://aistudio.google.com/app/apikey
   api_key: ""
-  thinking_model: gemini-4-hydrogen
-  thinking_level: LOW
+  thinking_model: gemini-helium
+  thinking_level: LOW           # MINIMAL / LOW / MEDIUM / HIGH / XHIGH
   thinking_budget: 4000        # legacy; ignored while thinking_level is set
   max_output_tokens: 8192
   structured_output: true       # JSON replies (reliable parsing, intent, notebook). false = old text format
   request_timeout_sec: 20       # give up on a hung LLM call instead of holding the radio
   scoped_system_prompt: true    # send only the current session's rules (setup guide only in practice)
   # Optional cheaper/faster model for routine proactive calls (time/lap warnings, leader pitted,
-  # pit-exit traffic). Leave "" to use thinking_model for everything.
+  # pit-exit traffic). Leave "" to use thinking_model for these too.
   fast_model: ""                # e.g. gemini-3.5-flash-lite
-  fast_thinking_level: LOW      # thinking for fast_model / fallback_model (LOW / MEDIUM / HIGH / XHIGH)
+  fast_thinking_level: MINIMAL  # thinking for the routine calls above, and for fallback_model. MINIMAL answers soonest
   # Optional model to retry on if the main one is rate-limited / overloaded. "" = none.
   fallback_model: ""            # e.g. gemini-3.5-flash
 

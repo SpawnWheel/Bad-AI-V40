@@ -630,15 +630,12 @@ class AMS2CameraController:
             extra_context += self._director_instructions(project_path)
 
         settings = self.data["settings"]
-        try:
-            max_tokens = int(os.environ.get("GEMINI_MAX_OUTPUT_TOKENS") or 65536)
-        except ValueError:
-            max_tokens = 65536
         model, level = settings["gemini_model"], settings["gemini_thinking_level"]
         self.status_msg.set(f"Generating with {model} (thinking {level})...")
         self.log_message(f"Gemini: {model}, thinking {level}")
         full_prompt = f"{prompt_text}{extra_context}\n\nRace Data:\n{data_content}"
-        camera_gemini.generate(self.root, api_key, full_prompt, model, level, max_tokens,
+        camera_gemini.generate(self.root, api_key, full_prompt, model, level,
+                               os.environ.get("GEMINI_MAX_OUTPUT_TOKENS"),
                                self._on_gemini_answer, self._on_gemini_error)
 
     def _director_instructions(self, project_path):

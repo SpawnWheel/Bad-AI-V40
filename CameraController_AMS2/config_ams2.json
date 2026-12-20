@@ -4,7 +4,7 @@
         "step_gap": 0.01,
         "max_participants": 17,
         "api_key": "",
-        "gemini_model": "gemini-4-hydrogen",
+        "gemini_model": "gemini-helium",
         "gemini_thinking_level": "HIGH",
         "auto_sync_replay": false
     }
