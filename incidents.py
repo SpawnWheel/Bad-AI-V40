@@ -66,10 +66,23 @@ OVERTAKE_AFTER = 8.0
 OVERTAKE_MAX_CARS = 2  # passing more cars at once is the start scramble or cars going past a stopped one
 MIN_SHOT = 6.0         # a moved cut still leaves every shot at least this long ...
 MAX_SHIFT = 12.0       # ... and moves at most this far from where the plan put it
+# Fights (show_fights_outside): an inside camera only sees the back of the car ahead, so a pass or a side by side
+# is shown from outside, from this long before it to this long after
+FIGHT_BEFORE = 8.0
+FIGHT_AFTER = 6.0
+SIDE_BY_SIDE_BEFORE = 3.0
+MIN_INSIDE = 8.0       # what is left of an inside shot next to a fight is only kept if it is this long
+# Long shots (vary_long_shots): no camera stays up much longer than this without a change
+MAX_OUTSIDE = 20.0
+MAX_INSIDE = 15.0
+VARY_OUTSIDE = 12.0    # an outside shot is broken up after about this long ...
+VARY_INSIDE = 9.0      # ... by an inside one this long, and the other way round for a long inside shot
+VARY_MIN = 7.0         # every piece is at least this long
 FINISH_PHASE = 30.0    # from this long before the winner's flag, cuts only move earlier (never miss a finish)
 
 TIME_RE = re.compile(r"^(\d+):(\d{2}):(\d{2}) - \[(\w+)\] (.*)$")
 OVERTAKE_RE = re.compile(r"^(.+?) overtook (.+?) for P(\d+)")
+SIDE_BY_SIDE_RE = re.compile(r"^Side by side(?: again)?! (.+?) \(P\d+\) (?:pulls alongside|is alongside|is fighting|and) (.+?) \(P\d+\)")
 STOP_RE = re.compile(r"Alert: (.+?) \(P(\d+).*?slow/stopped on track(?: at ([^!]+))?!")
 MOVING_RE = re.compile(r"Notice: (.+?) is back on the move")
 
@@ -543,6 +556,138 @@ def protect_overtakes(sequence, log_path):
         clean = "" if not _pass_cost(best, passes, original) else " (as far as it can)"
         changes.append(f"{item['timecode']} -> {clock(best)}: kept clear of the pass by or on {who} at {clock(t_near)}{clean}")
     return seq, changes
+
+
+def fight_moments(log_path):
+    """{driver: [(from, moment, to)]} of every pass and side by side a driver is in, in log seconds."""
+    fights = {}
+    for t, cat, msg in read_log(log_path):
+        if cat == "OVERTAKE":
+            m = OVERTAKE_RE.match(msg)
+            names = [m.group(1)] + [v.strip() for v in m.group(2).split(",")] if m else []
+            if len(names) > OVERTAKE_MAX_CARS + 1:
+                continue
+            before = FIGHT_BEFORE
+        else:
+            m = SIDE_BY_SIDE_RE.match(msg) if cat == "BATTLE" else None
+            names = list(m.groups()) if m else []
+            before = SIDE_BY_SIDE_BEFORE
+        for name in names:
+            fights.setdefault(name, []).append((t - before, t, t + FIGHT_AFTER))
+    return fights
+
+
+def _shot_ends(seq, log_path):
+    """When each shot of a sorted sequence ends (the last one: the end of the log)."""
+    times = [_timecode_seconds(item["timecode"]) for item in seq]
+    log = read_log(log_path)
+    return times[1:] + [max(times[-1], log[-1][0] if log else 0)] if times else []
+
+
+def show_fights_outside(sequence, log_path, is_inside, outside_camera):
+    """Opens an inside shot out to outside_camera for every pass and side by side its driver is in, so the viewers
+    see both cars. It goes back inside afterwards when there is time (MIN_INSIDE). Run it before the controller's
+    own camera rules. Returns the new sequence and a list of the changes made."""
+    try:
+        fights = fight_moments(log_path)
+        seq = sorted((dict(item) for item in sequence), key=lambda item: _timecode_seconds(item["timecode"]))
+        ends = _shot_ends(seq, log_path)
+        timing = read_timing(log_path)
+    except (OSError, ValueError) as e:
+        return sequence, [f"Fight check skipped: {e}"]
+    out, changes = [], []
+    for item, end in zip(seq, ends):
+        start, driver, camera = _timecode_seconds(item["timecode"]), item.get("driver"), item.get("camera")
+        windows = []
+        if camera and is_inside(camera):
+            for lo, t, hi in sorted(fights.get(driver, [])):
+                if not start - 2 <= t <= end:
+                    continue
+                lo, hi = max(start, int(lo)), min(end, int(hi))
+                if windows and lo - windows[-1][1] < MIN_INSIDE:
+                    windows[-1][1] = max(windows[-1][1], hi)
+                else:
+                    windows.append([lo, hi])
+        if not windows:
+            out.append(item)
+            continue
+        if windows[0][0] - start < MIN_INSIDE:
+            windows[0][0] = start
+        if end - windows[-1][1] < MIN_INSIDE:
+            windows[-1][1] = end
+        cursor = start
+        for lo, hi in windows:
+            if lo > cursor:
+                out.append(dict(item, timecode=clock(cursor)))
+            out.append(dict(item, timecode=clock(lo), camera=outside_camera))
+            changes.append(f"{clock(lo)}-{clock(hi)}: {driver} is in a fight, {camera} -> {outside_camera}")
+            cursor = hi
+        if cursor < end:
+            out.append(dict(item, timecode=clock(cursor)))
+    for item in out:
+        if "position" in item:
+            item["position"] = _place_at(timing, item.get("driver"), _timecode_seconds(item["timecode"]),
+                                         item["position"])
+    return out, changes
+
+
+def vary_long_shots(sequence, log_path, is_inside, inside_cameras, outside_camera, opening=0.0):
+    """Breaks up shots that stay on one camera too long: an outside shot gets a few seconds inside the car, an
+    inside one a few seconds outside. A shot always ends on the camera it began with, so the cut to the next one
+    still follows the controller's camera rules (run this after them).
+
+    Never goes inside during a pass, side by side or major incident of the driver, in the first `opening` seconds
+    of the race, or from FINISH_PHASE before the winner's flag. Returns the new sequence and the changes made."""
+    try:
+        fights = fight_moments(log_path)
+        crashes = [i for i in find_incidents(log_path) if i["major"]]
+        seq = sorted((dict(item) for item in sequence), key=lambda item: _timecode_seconds(item["timecode"]))
+        ends = _shot_ends(seq, log_path)
+        timing = read_timing(log_path)
+        winner = next((t for t, cat, msg in read_log(log_path) if cat == "FINISH" and "took P1" in msg), None)
+    except (OSError, ValueError) as e:
+        return sequence, [f"Long shot check skipped: {e}"]
+    uses = {c: sum(item.get("camera") == c for item in seq) for c in inside_cameras}
+    first = _timecode_seconds(seq[0]["timecode"]) if seq else 0
+    out, changes = [], []
+    for item, end in zip(seq, ends):
+        out.append(item)
+        start, driver, camera = _timecode_seconds(item["timecode"]), item.get("driver"), item.get("camera")
+        if not camera or item.get("incident"):
+            continue
+        inside = is_inside(camera)
+        if not inside and not inside_cameras:
+            continue
+        longest, piece = (MAX_INSIDE, VARY_INSIDE) if inside else (MAX_OUTSIDE, VARY_OUTSIDE)
+        length = VARY_INSIDE
+        # Stretches the shot can't go inside in
+        blocked = [] if inside else (
+            [(lo, hi) for lo, _, hi in fights.get(driver, [])] +
+            [(i["cut"], i["hold_until"]) for i in crashes if driver == i["driver"] or driver in i["drivers"]] +
+            [(first, first + opening)] + ([(winner - FINISH_PHASE, float("inf"))] if winner is not None else []))
+        cursor = start
+        while end - cursor > longest:
+            # A shot just over the limit is shared out evenly instead of leaving a scrap at the end
+            at = int(cursor + min(piece, max(VARY_MIN, (end - cursor - length) / 2)))
+            clash = True
+            while clash and at + length <= end - VARY_MIN:
+                clash = next(((lo, hi) for lo, hi in blocked if lo < at + length and at < hi), None)
+                if clash:
+                    at = int(min(clash[1], end)) + 1
+            if clash or at + length > end - VARY_MIN:
+                break
+            other = outside_camera if inside else min(uses, key=uses.get)
+            uses[other] = uses.get(other, 0) + 1
+            for when, cam in ((at, other), (int(at + length), camera)):
+                piece_item = dict(item, timecode=clock(when), camera=cam)
+                if "position" in item:
+                    piece_item["position"] = _place_at(timing, driver, when, item["position"])
+                piece_item.pop("keep", None)
+                out.append(piece_item)
+            changes.append(f"{clock(at)}: {driver} was on {camera} for {end - cursor:.0f}s -> {other} for {length:.0f}s")
+            uses.pop(outside_camera, None)
+            cursor = int(at + length)
+    return out, changes
 
 
 if __name__ == "__main__":

@@ -74,19 +74,20 @@ def timecode_seconds(tc):
     return h * 3600 + m * 60 + s
 
 
-def enforce_camera_rules(sequence, enabled=None, crashes=None):
+def enforce_camera_rules(sequence, enabled=None, crashes=None, fights=None):
     """Applies the cutting rules (as the RaceRoom controller does) to a sequence:
     - the race starts on P1, and the opening START_TRACKSIDE seconds are all on Trackside;
     - a crash is shown on Trackside;
     - a camera that isn't ticked (or isn't an AMS2 camera) becomes Trackside;
     - never cut straight from one inside camera to another: go through Trackside;
     - every driver change also changes the camera (Trackside -> Trackside jumps between cars), except in the
-      opening minute and onto a crash, which stay on Trackside;
+      opening minute and onto a crash or a fight, which stay on Trackside;
     - Onboard is never held for more than ONBOARD_MAX_HOLD seconds.
     Entries without a camera (older sequences) only switch driver and get no camera rules.
 
     crashes: [(start, end, {driver names})] of the race's major incidents: a shot on one of those cars while it
     happens is on Trackside, as is any shot the incident cuts added.
+    fights: incidents.fight_moments() of the race: a Trackside shot with a pass or side by side in it stays there.
     Returns the fixed sequence and a list of the changes made.
     """
     allowed = {c for c in (enabled or CAMERAS) if c in CAMERAS} | {FALLBACK_CAMERA}
@@ -109,6 +110,11 @@ def enforce_camera_rules(sequence, enabled=None, crashes=None):
         shot_end = times[i + 1] if i + 1 < len(seq) else float("inf")
         return any(seq[i].get("driver") in names and times[i] < until and shot_end > begin
                    for begin, until, names in crashes or [])
+
+    def fight_shot(i):
+        shot_end = times[i + 1] if i + 1 < len(seq) else float("inf")
+        return any(begin < shot_end and until > times[i]
+                   for begin, _, until in (fights or {}).get(seq[i].get("driver"), []))
 
     # The race starts on the leader (a crash at the lights still gets its cut: playback starts on P1 anyway)
     first = seq[0] if seq else {}
@@ -134,16 +140,16 @@ def enforce_camera_rules(sequence, enabled=None, crashes=None):
                 tv_only = "the opening minute"
             elif crash_shot(i):
                 tv_only = "a crash"
+            elif camera == FALLBACK_CAMERA and (item.get("keep") or fight_shot(i)):
+                tv_only = "a fight"
+                item["keep"] = tv_only # So it stays when the saved plan is loaded, which runs these rules again
             if tv_only and camera != FALLBACK_CAMERA:
                 changes.append(f"{tc}: {camera} in {tv_only} -> {FALLBACK_CAMERA}")
                 camera = FALLBACK_CAMERA
             if camera == previous and driver == previous_driver and not item.get("incident"):
                 continue # The same shot again: nothing to change
         if camera and previous and is_inside(previous) and is_inside(camera):
-            if driver == previous_driver:
-                # Same car: stay on the inside camera already showing rather than cutting out and back
-                changes.append(f"{tc}: {previous} -> {camera} is inside to inside -> stays on {previous}")
-                continue
+            # On the same car too: staying on the first one made one long inside shot out of two
             changes.append(f"{tc}: {previous} -> {camera} is inside to inside -> {FALLBACK_CAMERA}")
             camera = FALLBACK_CAMERA
         if camera and camera == previous and driver != previous_driver and not is_inside(camera) and not tv_only:
@@ -687,10 +693,22 @@ class AMS2CameraController:
             json_data["sequence"], moved = incidents.protect_overtakes(json_data["sequence"], self.preloaded_input_file)
             for move in moved:
                 self.log_message(f"Overtake: {move}")
+            # Passes and side by sides are seen from outside, not from in the car
+            fights = incidents.fight_moments(self.preloaded_input_file)
+            json_data["sequence"], opened = incidents.show_fights_outside(
+                json_data["sequence"], self.preloaded_input_file, is_inside, FALLBACK_CAMERA)
+            for change in opened:
+                self.log_message(f"Fight: {change}")
             json_data["sequence"], changes = enforce_camera_rules(json_data["sequence"], self.enabled_cameras(),
-                                                                      self._crash_windows())
+                                                                      self._crash_windows(), fights)
             for change in changes:
                 self.log_message(f"Camera rule: {change}")
+            # No camera stays up too long
+            json_data["sequence"], varied = incidents.vary_long_shots(
+                json_data["sequence"], self.preloaded_input_file, is_inside,
+                [c for c in self.enabled_cameras() if is_inside(c)], FALLBACK_CAMERA, opening=START_TRACKSIDE)
+            for change in varied:
+                self.log_message(f"Long shot: {change}")
 
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             output_filename = camera_gemini.output_path("camera_sequence", f"camera_sequence_ams2_{timestamp}.json")
