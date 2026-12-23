@@ -26,6 +26,7 @@ ERROR_LOG = os.path.join(APP_DIR, "launcher_errors.log")
 
 LOGGERS = {"AMS2": "Logger_AMS2/ams2_logger.py", "RaceRoom": "Logger_Raceroom/raceroom_logger.py"}
 RACE_VISUALIZER = "RaceVisualizer/visualizer_app.py"
+CAR_TESTER = "CarTester/car_tester_app.py"
 VOICE_STUDIO = "TTS/TTSFast/app_gui.py"
 VOICE_STUDIO_LABEL = "Voice studio"
 CORNER_MAPPERS = {"AMS2": "CornerMapper_AMS2/corner_mapper.py", "RaceRoom": "CornerMapper_Raceroom/corner_mapper_raceroom.py"}
@@ -356,6 +357,17 @@ class App:
         args = [python_exe(), script] + ([folder] if folder else [])
         self.pm.start("Race Visualizer", args, cwd=APP_DIR, kind="tool")
         self.toast("Race Visualizer is opening in its own window.")
+
+    def launch_car_tester(self):
+        script = os.path.join(APP_DIR, CAR_TESTER)
+        if not os.path.exists(script):
+            messagebox.showerror("Car Tester", f"Not found:\n{script}")
+            return
+        if any(proc.label == "Car Tester" for proc in self.pm.running()):
+            self.toast("The Car Tester is already open.")
+            return
+        self.pm.start("Car Tester", [python_exe(), script], cwd=os.path.dirname(script), kind="tool")
+        self.toast("The Car Tester is opening in its own window.")
 
     # ------------------------------------------------------------------ replay steps
 

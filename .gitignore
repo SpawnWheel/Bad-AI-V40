@@ -46,3 +46,6 @@ Graphics/Championships/
 Graphics/graphics_defaults.json
 TTS/TTSFast/speaker_mappings.json
 TTS/TTSFast/CommentatorsAndDrivers/Dwight_Shrutte.txt
+
+# Car tests are personal to each user
+CarTester/Recordings/
