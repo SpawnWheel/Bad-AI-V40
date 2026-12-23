@@ -64,6 +64,68 @@ def fold_winner_moment(parsed_data):
     return keep
 
 
+# One event can hold both "X is slow/stopped" and "X is back on the move" (events within a few seconds are merged),
+# and the booth read it out as it came: "He's rolling again—no, he's stopped again!"
+STOPPED_RE = re.compile(r'Alert: ((?:(?!Alert: |Notice: ).)+?) \((P\d+[^()]*)\) is slow/stopped on track( at [^!]+?)?! '
+                        r'Potential accident\.')
+MOVING_RE = re.compile(r'Notice: ((?:(?!Alert: |Notice: ).)+?) is back on the move\.')
+
+
+def settle_stops(text):
+    """For a car an event says both stopped and got going, says both as one sentence ("stopped, but is moving again"). The lists of a pile-up (several
+    cars in one alert) stay as they are."""
+    marks = [(m.start(), m.group(1), 'stopped', m) for m in STOPPED_RE.finditer(text)]
+    marks += [(m.start(), m.group(1), 'moving', m) for m in MOVING_RE.finditer(text)]
+    marks.sort(key=lambda x: x[0])
+    edits = []
+    for name in dict.fromkeys(n for _, n, _, _ in marks):
+        mine = [x for x in marks if x[1] == name]
+        if len({kind for _, _, kind, _ in mine}) < 2:
+            continue
+        stop = [m for _, _, kind, m in mine if kind == 'stopped'][-1]
+        where = f"{name} ({stop.group(2)})"
+        at = stop.group(3) or ''
+        if mine[-1][2] == 'moving':
+            said = f"{where} came to a stop on track{at}, but is moving again."
+        else:
+            said = f"{where} got moving again, but has stopped on track again{at}."
+        edits += [(m.start(), m.end(), said if m is stop else '') for _, _, _, m in mine]
+    for start, end, said in sorted(edits, reverse=True):
+        text = text[:start] + said + text[end:]
+    return re.sub(r'  +(?!\(AI\))', ' ', text).strip() if edits else text
+
+
+# "A overtook B for P8 in GT3 at Turn 1." with one car on each side (a pass of several cars is no duel)
+PASS_RE = re.compile(r'(?:(?<=^)|(?<=[.!?\]] ))(?P<a>(?:(?! overtook |[.!?\]] |, | and ).)+?) overtook '
+                     r'(?P<b>(?:(?! overtook |[.!?] |, | and ).)+?) for (?P<pos>P\d+)(?P<tail>(?: in | at )[^.!?,]+?)?\.(?= |$)')
+
+
+def settle_passes(text):
+    """Two cars passing and re-passing each other for the same place in one event are one moment: "A went for a move
+    on B, but B held them off", instead of two passes the booth called one after the other."""
+    duels = {}
+    for m in PASS_RE.finditer(text):
+        duels.setdefault((frozenset((m['a'], m['b'])), m['pos']), []).append(m)
+    edits = []
+    for (_, pos), moves in duels.items():
+        if len({m['a'] for m in moves}) < 2:
+            continue
+        first, last = moves[0], moves[-1]
+        tail = last['tail'] or ''
+        if last['a'] == first['a']:
+            said = (f"{first['a']} and {first['b']} swapped {pos} back and forth{tail}, and {first['a']} came out "
+                    f"ahead.")
+        else:
+            # Each half keeps its own corner: the move at one, the answer at the next
+            answer = re.search(r' at (.+)$', tail)
+            back = f"fought back at {answer.group(1)} and kept {pos}" if answer else "held them off"
+            said = f"{first['a']} went for a move on {first['b']} for {pos}{first['tail'] or ''}, but {first['b']} {back}."
+        edits += [(m.start(), m.end(), said if m is last else '') for m in moves]
+    for start, end, said in sorted(edits, reverse=True):
+        text = text[:start] + said + text[end:]
+    return re.sub(r'  +(?!\(AI\))', ' ', text).strip() if edits else text
+
+
 def radio_words(text):
     """Words of the quoted radio on a line (the lines folded in after "While the winner celebrates:" have none)."""
     m = WINNER_RADIO_RE.search(text)
@@ -232,6 +294,15 @@ def main():
             'timestamp': timestamp,
             'original_text': line.strip()
         })
+
+    settled = 0
+    for p in parsed_data:
+        if p['timestamp'] is not None:
+            text = settle_passes(settle_stops(p['original_text']))
+            settled += text != p['original_text']
+            p['original_text'] = text
+    if settled:
+        print(f"Joined up {settled} event(s) that had a pass and re-pass, or a car both stopped and moving.")
 
     parsed_data = fold_winner_moment(parsed_data)
     parsed_data = add_grid_intro(parsed_data, os.environ.get("R3E_PROJECT_PATH"))
