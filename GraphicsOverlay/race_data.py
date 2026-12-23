@@ -23,6 +23,8 @@ def race_sim(raw_log_path):
 
 RAW_LINE_RE = re.compile(r'^\s*(\d+):(\d{2}):(\d{2})\s*-\s*\[([A-Z][A-Z _]*)\]\s*(.*)$')
 TAG_RE = re.compile(r'\[[^\]]*\]')
+# AMS2 puts this after an AI driver's name in online races ('Daniel Coutinho  (AI)')
+AI_TAG_RE = re.compile(r'\s*\(AI\)\s*$', re.I)
 
 OVERTAKE_RE = re.compile(r'^(.+?) overtook (.+?) for P(\d+) in (.+?)(?: at (.+?))?\.\s*$')
 STANDING_RE = re.compile(r'^P(\d+):\s*(.+?)\s*\(([^()]*)\)\s*$')
@@ -88,7 +90,7 @@ def read_raw_lines(path):
 
 
 def strip_tags(name):
-    return TAG_RE.sub('', name).strip()
+    return AI_TAG_RE.sub('', TAG_RE.sub('', name)).strip()
 
 
 def norm_key(name):

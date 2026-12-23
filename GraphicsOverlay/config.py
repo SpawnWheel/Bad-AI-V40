@@ -431,6 +431,7 @@ def load_config(project_path):
         if champ is not None:
             cfg = apply_championship(cfg, champ)
             cfg[PRESET_KEY] = chosen
+    repair_ai_names(cfg['drivers'])
     tower = cfg['layout']['tower']
     tower['cycle'] = tower_cycle(tower.get('cycle'))
     return cfg
@@ -581,6 +582,22 @@ def repair_image_paths(drivers):
     return fixed
 
 
+def repair_ai_names(drivers):
+    """Fixes AI drivers saved as 'Pedro Lopes (AI)' with the short name '(AI)', which the timing tower showed
+    instead of a name. Returns how many changed."""
+    fixed = 0
+    for name, d in drivers.items():
+        display, short = d.get('display') or '', d.get('short') or ''
+        new_display = race_data.AI_TAG_RE.sub('', display) or tidy_name(name)
+        new_short = race_data.AI_TAG_RE.sub('', short)
+        if short and not new_short:
+            new_short = new_display.split()[-1].upper()[:14]
+        if display and (new_display, new_short) != (display, short):
+            d['display'], d['short'] = new_display, new_short
+            fixed += 1
+    return fixed
+
+
 def move_logos_out_of_car_image(drivers):
     """Before the Logo field existed, team logos were set as the car image. Moves such a logo into the empty
     Logo field, so the car image only ever holds a car. Returns how many moved."""
@@ -639,6 +656,7 @@ def ensure_drivers(cfg, roster, entries=None):
     """Adds every log name to cfg['drivers']. entries (RaceRoom's recorded entry list) fills in a
     blank team, car number and make, and replaces those of a driver saved in another make."""
     repair_image_paths(cfg['drivers'])
+    repair_ai_names(cfg['drivers'])
     move_logos_out_of_car_image(cfg['drivers'])
     files = list_images(CAR_PREVIEW_DIR)
     for name in roster:

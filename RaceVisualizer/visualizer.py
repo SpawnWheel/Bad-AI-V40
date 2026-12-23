@@ -104,6 +104,7 @@ def short_code(name, taken):
     """Three letters from the surname (FIZ for Kurtt fizer), made unique."""
     clean = plain(name)
     clean = clean.split("]", 1)[-1] if clean.startswith("[") else clean
+    clean = re.sub(r"\s*\(AI\)\s*$", "", clean, flags=re.I)   # AMS2's tag on AI drivers
     words = ["".join(c for c in w if c.isalpha()) for w in clean.replace(".", " ").replace("_", " ").split()]
     words = [w for w in words if w] or ["CAR"]
     last, first = words[-1], words[0]
