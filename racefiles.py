@@ -420,8 +420,13 @@ def format_lap_time(seconds):
 
 def grid_names(folder):
     """Driver names in grid order from the race log's starting grid line (the names the whole pipeline uses)."""
+    return log_grid_names(race_file(folder, "race_log"))
+
+
+def log_grid_names(log_path):
+    """grid_names for a race log anywhere, not only in a race folder."""
     try:
-        with open(race_file(folder, "race_log"), "r", encoding="utf-8", errors="replace") as f:
+        with open(log_path, "r", encoding="utf-8", errors="replace") as f:
             for line in f:
                 if "Starting Grid Order:" in line:
                     body = line.split("Starting Grid Order:", 1)[1]
@@ -431,7 +436,7 @@ def grid_names(folder):
                         if m:
                             names.append(m.group(1).strip())
                     return names
-    except OSError:
+    except (OSError, TypeError):
         pass
     return []
 

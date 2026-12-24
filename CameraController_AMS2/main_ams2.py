@@ -27,6 +27,7 @@ import winsound
 import wave
 import struct
 import math
+import re
 
 # AMS2 replays play from a few seconds before the start (the replay lead-in); the lights almost always go green
 # 6 s in. Used only until the replay's race clock (mCurrentTime, 0 at the green flag) can be read.
@@ -67,6 +68,11 @@ START_TRACKSIDE = 60 # Seconds from the first shot that stay on Trackside: the o
 
 def is_inside(camera):
     return CAMERAS.get(camera) == "inside"
+
+
+def driver_key(name):
+    """A driver's name for matching: 'Joao Rosate  (AI)' in the race log may come back as 'Joao Rosate' from Gemini."""
+    return " ".join(re.sub(r"\(AI\)", " ", name or "", flags=re.I).split()).lower()
 
 
 def timecode_seconds(tc):
@@ -212,6 +218,7 @@ class AMS2CameraController:
         self.next_change = None # (sequence second, description) of the camera change coming up
 
         self.current_driver = None
+        self.current_position = None # The race position current_driver was selected at
         self.current_camera = None # The game never reports it: the last camera key pressed
         self.camera_display = tk.StringVar(value="Camera: (unknown)")
         self.is_paused = False
@@ -396,6 +403,12 @@ class AMS2CameraController:
         ttk.Button(btn_f, text="Load JSON", command=self.load_sequence_file).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2)
         ttk.Button(btn_f, text="Generate (Gemini)", command=self.generate_sequence_with_gemini).pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=2)
         
+        # AMS2 sometimes plays a replay with its leaderboard frozen in the starting order. Never remembered: it is a
+        # fault of one replay, and left on it would pick the wrong cars in the next good one
+        self.board_stuck = tk.BooleanVar(value=False)
+        ttk.Checkbutton(seq_f, text="Replay leaderboard is stuck on the starting order", variable=self.board_stuck,
+                        command=self._board_stuck_toggled).pack(anchor="w", padx=2, pady=2)
+
         self.play_btn = ttk.Button(seq_f, text="Play Sequence", command=self.start_sequence_playback, state="disabled")
         self.play_btn.pack(fill=tk.X, pady=5, padx=2)
 
@@ -790,6 +803,33 @@ class AMS2CameraController:
         self.log_message("Auto-sync to the replay clock " + ("on" if self.auto_sync.get() else
                          "off: the offset follows the Sim Green Flag box only"))
 
+    def _board_stuck_toggled(self):
+        if not self.board_stuck.get():
+            self.log_message("Stuck leaderboard off: drivers are picked by race position")
+        else:
+            grid = racefiles.log_grid_names(self.preloaded_input_file)
+            if not grid:
+                self.board_stuck.set(False)
+                messagebox.showerror("No starting grid", "The race log has no starting grid, so the rows of a stuck "
+                                     "leaderboard aren't known. Load the race log of this replay first.")
+                return
+            self.log_message(f"Stuck leaderboard on: drivers are picked by their place on the grid ({len(grid)} cars)")
+        # Mid-sequence the replay may be on the wrong car right now: select the driver again
+        if self.is_playing_sequence and self.current_position is not None:
+            threading.Thread(target=self._apply_shot, daemon=True,
+                             args=(self.current_position, self.current_camera, self.current_driver)).start()
+
+    def _board_row(self, position, driver):
+        """The row of the replay's leaderboard to select: the driver's race position, or their place on the
+        starting grid while the leaderboard is stuck on it."""
+        if not self.board_stuck.get():
+            return int(position)
+        rows = [driver_key(name) for name in racefiles.log_grid_names(self.preloaded_input_file)]
+        if driver_key(driver) in rows:
+            return rows.index(driver_key(driver)) + 1
+        self.log_message(f"Warning: {driver} isn't on the starting grid - using P{position}, which may be another car")
+        return int(position)
+
     def _green_flag_changed(self, *_):
         """A green flag box changed: re-sync once typing pauses."""
         if self._clock_writing:
@@ -824,6 +864,7 @@ class AMS2CameraController:
         self.is_paused = False
         self.playback_start_time = datetime.now()
         self.current_driver = None # Whatever the replay shows now, the first entry selects its car
+        self.current_position = None
         
         # Create session log file
         now = datetime.now()
@@ -900,6 +941,8 @@ class AMS2CameraController:
             return
         # Before the start: the leader on Trackside, ready for the lights
         leader = next((item.get("driver") for item in self.sequence_data if str(item.get("position")) == "1"), None)
+        if self.board_stuck.get(): # Row 1 of the grid, not a car that only leads later
+            leader = next(iter(racefiles.log_grid_names(self.preloaded_input_file)), leader)
         cameras = any(item.get("camera") for item in self.sequence_data)
         self._apply_shot(1, FALLBACK_CAMERA if cameras else None, leader)
         self.playback_start_time = datetime.now() # After the recording started, so no replay is missed
@@ -985,9 +1028,12 @@ class AMS2CameraController:
                 return
             time.sleep(0.1)
             if position is not None:
-                self.log_message(f"Switching to {driver} (P{position})")
-                self._switch_driver(position)
+                row = self._board_row(position, driver)
+                self.log_message(f"Switching to {driver} (P{position}"
+                                 + (f", row {row} of the stuck leaderboard)" if row != int(position) else ")"))
+                self._switch_driver(row)
                 self.current_driver = driver
+                self.current_position = position
                 if camera:
                     time.sleep(float(self.data["settings"]["camera_delay"]))
             if camera:
@@ -1006,8 +1052,8 @@ class AMS2CameraController:
         self.camera_display.set(f"Camera: {camera}")
         self.log_message(f"Camera: {camera}")
 
-    def _switch_driver(self, position):
-        """Walks the replay's driver list to `position` and selects it. The window must already be in front."""
+    def _switch_driver(self, row):
+        """Walks the replay's driver list to `row` and selects it. The window must already be in front."""
         hold = self.data["settings"]["hold_time"]
         gap = self.data["settings"]["step_gap"]
         max_p = self.data["settings"]["max_participants"]
@@ -1019,8 +1065,8 @@ class AMS2CameraController:
             pydirectinput.keyUp('up')
             time.sleep(gap)
 
-        # 2. Move Down to Position
-        moves = int(position) - 1
+        # 2. Move Down to the Row
+        moves = int(row) - 1
         if moves > 0:
             for _ in range(moves):
                 pydirectinput.keyDown('down')
@@ -1033,7 +1079,7 @@ class AMS2CameraController:
         time.sleep(hold)
         pydirectinput.keyUp('enter')
 
-        self.log_message(f"Selected P{position}")
+        self.log_message(f"Selected row {row}")
 
     def focus_target_window(self):
         target = self.target_window_name.get()
