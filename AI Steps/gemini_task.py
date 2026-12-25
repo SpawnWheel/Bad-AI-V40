@@ -7,6 +7,7 @@ from google import genai  # noqa: E402
 from google.genai import types  # noqa: E402
 
 import gemini_models  # noqa: E402
+import racefiles  # noqa: E402
 
 # Prompt folder -> the race file holding what that step wrote last time
 PREVIOUS_OUTPUT = {"Commentary": "08_commentary.txt", "Refined Filtering": "06_events_spiced.txt"}
@@ -41,6 +42,9 @@ def previous_broadcasts(prompt_file, project_path):
         if folder == "Refined Filtering":
             # Only the talking points, not the race events around them
             text = "\n".join(l for l in text.splitlines() if "[COMMENTARY]" in l)
+        else:
+            # Without the voice markers: a booth whose prompt has none would start copying them
+            text = racefiles.strip_moods(text)
         parts.append(f"--- {os.path.basename(os.path.dirname(path))} ---\n{text[:PREVIOUS_MAX_CHARS]}")
     if not parts:
         return ""

@@ -83,6 +83,19 @@ Where voices go in `CommentatorsAndDrivers`:
 - `Pool/`: generic driver and engineer voices. A driver or engineer without their own voice gets one of these, picked from the name, so they sound the same every race.
 - Top level: commentators, as before.
 
+## Normal and Excited Voices
+A voice can have two clips: the normal one, and an excited one named the same with `_excited` on the end.
+
+```
+AlexJacques.wav           AlexJacques.txt            calm, talking normally
+AlexJacques_excited.wav   AlexJacques_excited.txt    shouting, thrilled
+```
+
+A script line that starts with `{excited}` is cloned from the excited clip, and every other line from the normal one:
+`00:12:04 - [Alex Jacques] {excited} And he's through!`. The marker is never spoken. Without an excited clip, those lines use the normal voice. The *Alex Jacques Jolyon Palmer David Coulthard* commentary prompt writes the markers by itself.
+
+To add one, open **Load New Voice**, choose the clip, type its transcript and pick whose voice it is under **Excited voice of**. The Generation tab shows 🔥 next to every speaker who has one.
+
 ## Team Radio
 In the commentary script, a line tagged `[RADIO <driver>]` or `[RADIO <driver>'s engineer]` is a team radio message (the V23 commentary prompts write these). It's voiced by that driver's or engineer's voice and gets a broadcast radio sound: narrow band, distortion, static and crackle, engine noise in the car or pit-wall noise behind the engineer, plus open and close tones (`radio_fx.py`). To use your own tones, put `radio_in.wav` / `radio_out.wav` in a `RadioSounds` folder here.
 

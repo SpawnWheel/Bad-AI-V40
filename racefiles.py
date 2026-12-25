@@ -45,6 +45,15 @@ FILES = {
     "qualifying": "00_qualifying.json",
 }
 
+# "{excited}" at the start of a commentator's line picks the voice clip (TTS/TTSFast/voice_lookup.py); it is not text
+MOOD_MARK_RE = re.compile(r"(^|\]\s*)[{(\[]\s*(?:excited|normal)\s*[})\]]\s*", re.I | re.M)
+
+
+def strip_moods(text):
+    """Commentary lines without their voice markers: "[Alex Jacques] {excited} Go!" -> "[Alex Jacques] Go!"."""
+    return MOOD_MARK_RE.sub(r"\1", text)
+
+
 RACE_NOTES_TEMPLATE = (
     "# Race notes - read by the AI when it writes the events, commentary, camera plan and graphics.\n"
     "# Lines starting with # are ignored. Examples:\n"

@@ -9,6 +9,8 @@ import os
 import random
 import re
 
+import racefiles
+
 
 def race_sim(raw_log_path):
     """'RaceRoom' or 'AMS2' from race.json in the log's race folder, or '' (older projects have none)."""
@@ -647,7 +649,8 @@ def read_commentary(path):
         for line in f:
             m = re.match(r'^\s*(\d+):(\d{2}):(\d{2})\s*-\s*\[([^\]]+)\]\s*(.*)$', line.strip())
             if m:
-                out.append((hms_to_sec(*m.group(1, 2, 3)), m.group(4).strip(), m.group(5).strip()))
+                out.append((hms_to_sec(*m.group(1, 2, 3)), m.group(4).strip(),
+                            racefiles.strip_moods(m.group(5)).strip()))
     return out
 
 

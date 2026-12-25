@@ -92,6 +92,11 @@ def main():
         parsed = parse_line(line.strip())
         if parsed:
             all_parsed[i] = parsed
+    # "{excited}" at the start of a line picks the speaker's excited clip; it is never spoken
+    moods = {}
+    for i, (timecode, speaker, text) in all_parsed.items():
+        moods[i], text = voice_lookup.split_mood(text)
+        all_parsed[i] = (timecode, speaker, text)
     lines_to_process = list(all_parsed.items())
     # How the whole script writes each word in normal case, so a shouted "PAYNE'S" comes back as "Payne's"
     caps_forms = seen_forms(p[2] for p in all_parsed.values())
@@ -131,6 +136,13 @@ def main():
     # (and a partial run or a redo gets the same voices as the full run)
     assignments = voice_lookup.resolve_all(sorted({p[1] for p in all_parsed.values()}), args.voices, mappings)
 
+    def read_beside(wav_path, ext):
+        path = wav_path.rsplit('.', 1)[0] + ext
+        if not os.path.exists(path):
+            return ""
+        with open(path, 'r', encoding='utf-8') as f:
+            return f.read().strip()
+
     def resolve_speaker(s):
         nonlocal new_mappings_found
         voice_path = assignments[s][0] if s in assignments else find_voice_file(s, args.voices, mappings)
@@ -167,6 +179,12 @@ def main():
         else:
             print(f"Speaker: {s:20} -> NOT FOUND")
             missing_speakers.append(s)
+            continue
+        excited_lines = sum(1 for i, p in all_parsed.items() if p[1] == s and moods[i])
+        if excited_lines:
+            clip = voice_lookup.excited_clip(speaker_files[s])
+            print(f"  {excited_lines} excited line(s) -> " + (os.path.basename(clip) if os.path.exists(clip) else
+                  f"no {os.path.basename(clip)}, so the normal voice is used"))
             
     if missing_speakers:
         print("\nError: The following speakers have no matching voice files:")
@@ -189,7 +207,8 @@ def main():
     if args.dry_run:
         print(f"\n--- Dry Run: Would process {len(lines_to_process)} lines ---")
         for i, (orig_idx, (timecode, speaker, text)) in enumerate(lines_to_process):
-            print(f"{i+1}. Line {orig_idx}: [{timecode}] {speaker}: {text[:50]}...")
+            mood = f" ({moods[orig_idx]})" if moods[orig_idx] else ""
+            print(f"{i+1}. Line {orig_idx}: [{timecode}] {speaker}{mood}: {text[:50]}...")
         return
 
     # Initialize TTS
@@ -256,6 +275,12 @@ def main():
             continue
         ref_audio = speaker_files[speaker]
         ref_text = speaker_texts.get(speaker, "")
+        style = speaker_styles.get(speaker)
+        mood_clip = voice_lookup.clip_for_mood(ref_audio, moods[orig_idx])
+        if mood_clip != ref_audio:
+            # The excited clip comes with its own words; the accent note is the same person's, so it carries over
+            ref_audio, ref_text = mood_clip, read_beside(mood_clip, ".txt")
+            style = read_beside(mood_clip, ".style.txt") or style
         
         # Re-seed before every line so a locked seed gives each line the same start,
         # whatever line the run starts from; unlocked runs log their seed so a good one can be reused.
@@ -263,7 +288,8 @@ def main():
         line_seed = args.seed if args.seed >= 0 and not redo_path else random.randint(0, 2**31 - 1)
         torch.manual_seed(line_seed)
 
-        print(f"{label} Line {orig_idx}: {timecode} - {speaker} (seed {line_seed})")
+        print(f"{label} Line {orig_idx}: {timecode} - {speaker}" + (f" ({moods[orig_idx]})" if moods[orig_idx] else "")
+              + f" (seed {line_seed})")
         # Shouted ALL-CAPS words are read in normal case: the model stumbles over "OH!" and the like
         spoken = soften_caps(text, caps_forms)
         if spoken != text:
@@ -280,8 +306,9 @@ def main():
                 top_p=args.top_p,
                 do_sample=args.do_sample,
                 repetition_penalty=args.repetition_penalty,
-                xvec_only=args.xvec_only,
-                instruct=speaker_styles.get(speaker) or None
+                # The high-quality mode needs the clip's transcript and fails without one
+                xvec_only=args.xvec_only or not ref_text,
+                instruct=style or None
             )
             
             if not audio_list:
@@ -328,6 +355,7 @@ def main():
 
             # Machine-readable line for the GUI's clip list
             print(CLIP_TAG + json.dumps({"line": orig_idx, "timecode": timecode, "speaker": speaker, "text": text,
+                                         "mood": moods[orig_idx],
                                          "path": os.path.abspath(output_path), "seed": line_seed,
                                          "redo": bool(redo_path)}), flush=True)
 
