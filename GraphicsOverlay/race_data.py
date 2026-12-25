@@ -9,6 +9,8 @@ import os
 import random
 import re
 
+import racefiles
+
 
 def race_sim(raw_log_path):
     """'RaceRoom' or 'AMS2' from race.json in the log's race folder, or '' (older projects have none)."""
@@ -23,6 +25,8 @@ def race_sim(raw_log_path):
 
 RAW_LINE_RE = re.compile(r'^\s*(\d+):(\d{2}):(\d{2})\s*-\s*\[([A-Z][A-Z _]*)\]\s*(.*)$')
 TAG_RE = re.compile(r'\[[^\]]*\]')
+# AMS2 puts this after an AI driver's name in online races ('Daniel Coutinho  (AI)')
+AI_TAG_RE = re.compile(r'\s*\(AI\)\s*$', re.I)
 
 OVERTAKE_RE = re.compile(r'^(.+?) overtook (.+?) for P(\d+) in (.+?)(?: at (.+?))?\.\s*$')
 STANDING_RE = re.compile(r'^P(\d+):\s*(.+?)\s*\(([^()]*)\)\s*$')
@@ -88,7 +92,7 @@ def read_raw_lines(path):
 
 
 def strip_tags(name):
-    return TAG_RE.sub('', name).strip()
+    return AI_TAG_RE.sub('', TAG_RE.sub('', name)).strip()
 
 
 def norm_key(name):
@@ -645,7 +649,8 @@ def read_commentary(path):
         for line in f:
             m = re.match(r'^\s*(\d+):(\d{2}):(\d{2})\s*-\s*\[([^\]]+)\]\s*(.*)$', line.strip())
             if m:
-                out.append((hms_to_sec(*m.group(1, 2, 3)), m.group(4).strip(), m.group(5).strip()))
+                out.append((hms_to_sec(*m.group(1, 2, 3)), m.group(4).strip(),
+                            racefiles.strip_moods(m.group(5)).strip()))
     return out
 
 

@@ -2,10 +2,28 @@
     "settings": {
         "hold_time": 0.01,
         "step_gap": 0.01,
-        "max_participants": 17,
-        "api_key": "",
-        "gemini_model": "gemini-4-hydrogen",
+        "max_participants": 30,
+        "auto_sync_replay": false,
+        "camera_keys": {
+            "Cockpit": "1",
+            "Roof": "3",
+            "Bonnet": "4",
+            "Bumper": "5",
+            "Onboard": "6",
+            "Trackside": "7",
+            "All": "8"
+        },
+        "camera_delay": 0.02,
+        "gemini_model": "gemini-helium",
         "gemini_thinking_level": "HIGH",
-        "auto_sync_replay": false
+        "api_key": ""
+    },
+    "cameras": {
+        "Trackside": true,
+        "Cockpit": true,
+        "Roof": true,
+        "Bonnet": true,
+        "Bumper": false,
+        "Onboard": true
     }
 }

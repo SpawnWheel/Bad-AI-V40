@@ -1,5 +1,5 @@
 """
-Gemini Hydrogen Brain for AMS2 AI Race Engineer.
+Gemini Brain for AMS2 AI Race Engineer.
 Handles real-time telemetry analysis, strategic reasoning, and voice radio Q&A
 with a config-driven persona (see engineer/persona.py), accent, delivery, and emotional steering.
 
@@ -114,6 +114,18 @@ ROUTINE_EVENTS = {
     EventType.PIT_EXIT_PROXIMITY, EventType.WEATHER_RAIN_STOPPED, EventType.QUALI_LAP_COMPLETED,
 }
 
+THINKING_LEVELS = ("XHIGH", "HIGH", "MEDIUM", "LOW", "MINIMAL")
+
+
+def level_for_model(model_id: str, level: str) -> str:
+    """The nearest thinking level the model has; it answers with an error when sent one it doesn't."""
+    name = model_id.lower()
+    if level == "MINIMAL" and (name.startswith(("gemini-4", "gemini-3.8")) or "-pro" in name):
+        return "LOW"
+    if level == "XHIGH" and not name.startswith(("gemini-helium", "gemini-4-neon", "gemini-4-hydrogen")):
+        return "HIGH"
+    return level
+
 
 @dataclass
 class EngineerReply:
@@ -137,7 +149,7 @@ class RaceEngineerBrain:
     def __init__(
         self,
         api_key: Optional[str] = None,
-        model_name: str = "gemini-4-hydrogen",
+        model_name: str = "gemini-helium",
         personality: str = "Gianpiero Lambiase (GP) style — sharp, authoritative, dry-witted British race engineer. Candid, blunt, unflappable on the pit wall with a Max Verstappen-style dynamic. Zero fluff, direct data, sarcastic when needed, laser-focused in battles.",
         accent: str = "British",
         delivery: str = "sharp, authoritative, dry, and focused",
@@ -171,8 +183,8 @@ class RaceEngineerBrain:
         # The driver's pre-race notes from the launcher (rivalries, planned strategy); blank = none
         self.driver_brief = (driver_brief or "").strip()
 
-        # Resolve thinking configuration (Gemini Hydrogen supports LOW / MEDIUM / HIGH / XHIGH)
-        if thinking_level and str(thinking_level).upper() in ("XHIGH", "HIGH", "MEDIUM", "LOW"):
+        # Resolve thinking configuration (see THINKING_LEVELS)
+        if thinking_level and str(thinking_level).upper() in THINKING_LEVELS:
             self.thinking_level = str(thinking_level).upper()
         elif thinking_budget is not None:
             if thinking_budget >= 3000:
@@ -595,7 +607,9 @@ class RaceEngineerBrain:
         models: List[Tuple[str, str]] = []
         if use_fast and self.fast_model:
             models.append((self.fast_model, self.fast_thinking_level or self.thinking_level))
-        models.append((self.model_name, self.thinking_level))
+        # Without a fast model, routine calls use the main one with less thinking
+        routine = use_fast and not self.fast_model
+        models.append((self.model_name, (routine and self.fast_thinking_level) or self.thinking_level))
         if self.fallback_model and self.fallback_model not in [m for m, _ in models]:
             models.append((self.fallback_model, self.fast_thinking_level or self.thinking_level))
 
@@ -604,7 +618,7 @@ class RaceEngineerBrain:
             cfg = dict(
                 system_instruction=self.system_prompt,
                 max_output_tokens=self.max_output_tokens,
-                thinking_config=types.ThinkingConfig(thinking_level=level),
+                thinking_config=types.ThinkingConfig(thinking_level=level_for_model(model_id, level)),
                 # No tools are used; also silences the SDK's AFC warning on streaming calls
                 automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
             )

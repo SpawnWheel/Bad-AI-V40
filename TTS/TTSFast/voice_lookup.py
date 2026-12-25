@@ -10,6 +10,10 @@ engineer. Those are looked up in this order:
      saved with it (its .voice.json "aliases" / "for"), so "Payne", "Dom Payne" and "[RCV]Dom.Payne" all find it
   3. a generic voice from the pool (Pool/), picked from the name so a driver gets the same one every race
 Race engineers are all men: an engineer voice saved as female is never picked for an engineer.
+
+Any voice can have a second, excited clip next to it: <voice>_excited.wav (with its own .txt). A script line that
+starts with {excited} is cloned from that clip, every other line from the normal one. The excited clip is never
+matched to a speaker by itself.
 """
 import hashlib
 import json
@@ -53,6 +57,36 @@ def radio_speaker(speaker):
 
 def is_radio(speaker):
     return radio_speaker(speaker) is not None
+
+
+EXCITED = "excited"
+EXCITED_SUFFIX = "_excited"
+# "{excited} He's through!"; the brackets vary because the AI writes them. {normal} means the same as no marker
+MOOD_RE = re.compile(r"^\s*[{(\[]\s*(excited|normal)\s*[})\]]\s*", re.I)
+
+
+def split_mood(text):
+    """(mood, the words to say): "{excited} He's through!" -> ("excited", "He's through!"); "" is the normal voice."""
+    m = MOOD_RE.match(text or "")
+    if not m:
+        return "", (text or "")
+    return (EXCITED if m.group(1).lower() == EXCITED else ""), text[m.end():]
+
+
+def is_excited_clip(path):
+    return os.path.splitext(path)[0].lower().endswith(EXCITED_SUFFIX)
+
+
+def excited_clip(wav_path):
+    """Where a voice's excited clip goes: AlexJacques.wav -> AlexJacques_excited.wav."""
+    return wav_path if is_excited_clip(wav_path) else os.path.splitext(wav_path)[0] + EXCITED_SUFFIX + ".wav"
+
+
+def clip_for_mood(wav_path, mood):
+    """The clip to clone for a line: the excited one when the line asks for it and the voice has one."""
+    if mood == EXCITED and os.path.exists(excited_clip(wav_path)):
+        return excited_clip(wav_path)
+    return wav_path
 
 
 def norm(name):
@@ -157,7 +191,7 @@ def find_commentator_voice(speaker, voices_dir, mappings):
         return None
     norm_key = speaker.lower().replace(" ", "").replace("_", "")
     for f in sorted(os.listdir(voices_dir)):
-        if not f.endswith(".wav"):
+        if not f.endswith(".wav") or is_excited_clip(f):
             continue
         norm_f = f.lower().replace(".wav", "").replace("commentator_", "").replace(" ", "").replace("_", "")
         if norm_key in norm_f or norm_f in norm_key:
@@ -168,7 +202,7 @@ def find_commentator_voice(speaker, voices_dir, mappings):
 def resolve_all(speakers, voices_dir, mappings):
     """{speaker: (path or None, how)} for a whole script. Like resolve(), but generic pool voices are handed out
     so no two speakers in the script share one (while the pool has enough voices): every driver sounds different."""
-    voices = list_voices(voices_dir)
+    voices = [v for v in list_voices(voices_dir) if not is_excited_clip(v["path"])]
     out = {s: resolve(s, voices_dir, mappings, voices) for s in speakers}
     taken = {path for path, how in out.values() if path and how != "generic voice from the pool"}
     pooled = sorted(s for s, (_, how) in out.items() if how == "generic voice from the pool")
@@ -198,7 +232,7 @@ def resolve(speaker, voices_dir, mappings, voices=None):
         return os.path.join(voices_dir, picked), "picked"
 
     role, driver = radio
-    voices = voices if voices is not None else list_voices(voices_dir)
+    voices = [v for v in (voices if voices is not None else list_voices(voices_dir)) if not is_excited_clip(v["path"])]
     if role == ROLE_DRIVER:
         own = [v for v in voices if v["role"] == ROLE_DRIVER]
         hit = _best(driver, own, lambda v: [v["name"], v["rel"].rsplit("/", 1)[-1][:-4]] + list(v["meta"].get("aliases") or []))

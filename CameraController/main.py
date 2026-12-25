@@ -514,7 +514,7 @@ class CameraController:
     def _call_gemini_api(self, api_key, full_prompt, original_data_path):
         try:
             client = genai.Client(api_key=api_key)
-            model_name = os.environ.get('GEMINI_MODEL_NAME', 'gemini-4-hydrogen')
+            model_name = os.environ.get('GEMINI_MODEL_NAME', 'gemini-helium')
             max_tokens_env = os.environ.get("GEMINI_MAX_OUTPUT_TOKENS")
             try:
                 max_output_tokens = int(max_tokens_env) if max_tokens_env else 65536

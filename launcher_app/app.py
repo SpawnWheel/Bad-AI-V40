@@ -9,6 +9,7 @@ import traceback
 import webbrowser
 from tkinter import messagebox
 
+import gemini_models
 import racefiles
 from . import pipeline
 from . import theme as t
@@ -23,8 +24,10 @@ APP_DIR = racefiles.APP_DIR
 CONFIG_FILE = os.path.join(APP_DIR, "launcher_config.json")
 ERROR_LOG = os.path.join(APP_DIR, "launcher_errors.log")
 
+AMS2_REPLAY_LOGGER = "Logger_AMS2/ams2_replay_logger.py"  # for AMS2 replays with a broken leaderboard
 LOGGERS = {"AMS2": "Logger_AMS2/ams2_logger.py", "RaceRoom": "Logger_Raceroom/raceroom_logger.py"}
 RACE_VISUALIZER = "RaceVisualizer/visualizer_app.py"
+CAR_TESTER = "CarTester/car_tester_app.py"
 VOICE_STUDIO = "TTS/TTSFast/app_gui.py"
 VOICE_STUDIO_LABEL = "Voice studio"
 CORNER_MAPPERS = {"AMS2": "CornerMapper_AMS2/corner_mapper.py", "RaceRoom": "CornerMapper_Raceroom/corner_mapper_raceroom.py"}
@@ -89,10 +92,12 @@ class App:
     def videos_folder(self):
         return self.settings.get("videos_folder") or os.path.join(os.path.expanduser("~"), "Videos")
 
-    def ai_env(self):
+    def ai_env(self, sid=None):
+        """The Gemini settings for a program the launcher starts; sid = the replay step it runs, if any."""
         s = self.settings
-        env = {"GEMINI_MAX_OUTPUT_TOKENS": str(s.get("gemini_max_output_tokens", 65536)),
-               "GEMINI_THINKING_LEVEL": str(s.get("gemini_thinking_level", "MEDIUM"))}
+        env = {"GEMINI_MAX_OUTPUT_TOKENS": str(s.get("gemini_max_output_tokens", gemini_models.DEFAULT_OUTPUT_TOKENS))}
+        if sid in gemini_models.STEP_THINKING:
+            env["GEMINI_THINKING_LEVEL"] = gemini_models.step_thinking(s, sid)
         if s.get("gemini_api_key"):
             env["GEMINI_API_KEY"] = s["gemini_api_key"]
         if s.get("gemini_model"):
@@ -221,13 +226,16 @@ class App:
 
     # ------------------------------------------------------------------ live session
 
-    def start_session(self, sim):
+    def start_session(self, sim, replay_length=None):
+        """replay_length starts only the recorder for AMS2 replays with a broken leaderboard: the race length as
+        typed ("15+1"), or "" when it isn't known."""
         if self.session:
             self.show("home")
             return
+        broken_replay = replay_length is not None
         # The start screen's switches can leave either one off: recorder only (e.g. to log a race replay)
         # or engineer only (no replays wanted)
-        start_engineer = self.settings.get("start_engineer", True)
+        start_engineer = self.settings.get("start_engineer", True) and not broken_replay
         start_recorder = self.settings.get("start_recorder", True) or not start_engineer
         engineer_off = None if start_engineer else "Off - recorder only"
         if start_engineer and not self.settings.get("gemini_api_key"):
@@ -250,11 +258,14 @@ class App:
             engineer = self.pm.start("Race engineer", [python_exe(), "main.py"], cwd=ENGINEER_DIR, env=env,
                                      kind="engineer", graceful=True)
         if start_recorder:
-            script = os.path.join(APP_DIR, LOGGERS[sim])
-            logger = self.pm.start(f"{sim} race recorder", [python_exe(), script], cwd=os.path.dirname(script),
+            script = os.path.join(APP_DIR, AMS2_REPLAY_LOGGER if broken_replay else LOGGERS[sim])
+            logger = self.pm.start("AMS2 replay recorder" if broken_replay else f"{sim} race recorder",
+                                   [python_exe(), script], cwd=os.path.dirname(script),
+                                   env={"BADAI_RACE_LENGTH": replay_length} if broken_replay else None,
                                    kind="logger", graceful=True)
             logger.on_status.append(self._on_logger_status)
         self.session = dict(sim=sim, engineer=engineer, logger=logger, state="waiting_sim", notes=[],
+                            broken_replay=broken_replay,
                             started=time.time(), engineer_off=engineer_off,
                             logger_off=None if start_recorder else "Off - engineer only, races are not saved")
         for proc in (engineer, logger):
@@ -354,6 +365,17 @@ class App:
         self.pm.start("Race Visualizer", args, cwd=APP_DIR, kind="tool")
         self.toast("Race Visualizer is opening in its own window.")
 
+    def launch_car_tester(self):
+        script = os.path.join(APP_DIR, CAR_TESTER)
+        if not os.path.exists(script):
+            messagebox.showerror("Car Tester", f"Not found:\n{script}")
+            return
+        if any(proc.label == "Car Tester" for proc in self.pm.running()):
+            self.toast("The Car Tester is already open.")
+            return
+        self.pm.start("Car Tester", [python_exe(), script], cwd=os.path.dirname(script), kind="tool")
+        self.toast("The Car Tester is opening in its own window.")
+
     # ------------------------------------------------------------------ replay steps
 
     def run_step(self, folder, sid, on_done=None):
@@ -381,7 +403,7 @@ class App:
         if step["kind"] == "auto":
             pipeline.keep_history(folder, sid)
         args, cwd, env = pipeline.command(folder, sid)
-        env.update(self.ai_env())
+        env.update(self.ai_env(sid))
         if step.get("prompt_folder"):
             env["GEMINI_PROMPT_FILE"] = pipeline.prompt_path(step, self.prompt_choice(sid))
         if step.get("race_notes") is False:

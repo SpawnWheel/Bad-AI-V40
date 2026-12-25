@@ -8,6 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import gemini_models  # noqa: E402
 import racefiles  # noqa: E402
 from GraphicsOverlay import config as gcfg  # noqa: E402
 from GraphicsOverlay import creator  # noqa: E402
@@ -31,7 +32,7 @@ def commentator_info(project_path, cfg, race, api_key, model, thinking):
     cars = ', '.join((racefiles.read_race(project_path).get('summary') or {}).get('cars') or [])
     print(f"Researching the commentators ({', '.join(names)}) for the info box...")
     try:
-        ask = creator.make_gemini_searcher(api_key, model, thinking)
+        ask = creator.make_gemini_searcher(api_key, model, thinking, schema=creator.COMMENTATOR_INFO_SCHEMA)
         info = creator.ai_commentator_info(names, track, cfg['championship'].get('name', ''), cars, ask)
     except Exception as e:
         print(f"Could not write the commentator info box ({e}); it is left out.")
@@ -77,7 +78,7 @@ def main():
         f.write(full_prompt)
 
     api_key = os.environ.get("GEMINI_API_KEY")
-    model = os.environ.get("GEMINI_MODEL_NAME", "gemini-4-hydrogen")
+    model = os.environ.get("GEMINI_MODEL_NAME", gemini_models.DEFAULT_MODEL)
     thinking = os.environ.get("GEMINI_THINKING_LEVEL", "MEDIUM")
     raw_entries, source, driver_info, focus_raw = None, 'ai', {}, []
 
@@ -86,7 +87,8 @@ def main():
         print(f"Prompt: {os.path.basename(prompt_file)} | {len(full_prompt):,} characters")
         try:
             ask = creator.make_gemini_asker(api_key, model, thinking,
-                                            int(os.environ.get("GEMINI_MAX_OUTPUT_TOKENS", 32768)))
+                                            gemini_models.output_tokens(
+                                                model, os.environ.get("GEMINI_MAX_OUTPUT_TOKENS")))
             data = None
             for attempt in range(2):
                 response = ask(full_prompt)

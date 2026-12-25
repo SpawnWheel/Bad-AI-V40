@@ -45,6 +45,15 @@ FILES = {
     "qualifying": "00_qualifying.json",
 }
 
+# "{excited}" at the start of a commentator's line picks the voice clip (TTS/TTSFast/voice_lookup.py); it is not text
+MOOD_MARK_RE = re.compile(r"(^|\]\s*)[{(\[]\s*(?:excited|normal)\s*[})\]]\s*", re.I | re.M)
+
+
+def strip_moods(text):
+    """Commentary lines without their voice markers: "[Alex Jacques] {excited} Go!" -> "[Alex Jacques] Go!"."""
+    return MOOD_MARK_RE.sub(r"\1", text)
+
+
 RACE_NOTES_TEMPLATE = (
     "# Race notes - read by the AI when it writes the events, commentary, camera plan and graphics.\n"
     "# Lines starting with # are ignored. Examples:\n"
@@ -420,8 +429,13 @@ def format_lap_time(seconds):
 
 def grid_names(folder):
     """Driver names in grid order from the race log's starting grid line (the names the whole pipeline uses)."""
+    return log_grid_names(race_file(folder, "race_log"))
+
+
+def log_grid_names(log_path):
+    """grid_names for a race log anywhere, not only in a race folder."""
     try:
-        with open(race_file(folder, "race_log"), "r", encoding="utf-8", errors="replace") as f:
+        with open(log_path, "r", encoding="utf-8", errors="replace") as f:
             for line in f:
                 if "Starting Grid Order:" in line:
                     body = line.split("Starting Grid Order:", 1)[1]
@@ -431,7 +445,7 @@ def grid_names(folder):
                         if m:
                             names.append(m.group(1).strip())
                     return names
-    except OSError:
+    except (OSError, TypeError):
         pass
     return []
 
@@ -659,6 +673,21 @@ class RaceRecording:
         emit_status(state="saved", track=self.track, folder=folder, seconds=self.duration)
         print(f"Race saved: {folder}", flush=True)
         return folder
+
+
+def parse_race_length(text):
+    """A race length as typed: "15" or "15 min" is minutes, "15+1" adds laps after the time, "12 laps" is laps.
+    Returns {"minutes", "extra_laps"} or {"laps"}, {} for a blank text, None when it can't be read."""
+    text = text.strip().lower()
+    if not text:
+        return {}
+    m = re.fullmatch(r"(\d+)\s*laps?", text)
+    if m and int(m.group(1)):
+        return {"laps": int(m.group(1))}
+    m = re.fullmatch(r"(\d+)\s*(?:m|mins?|minutes?)?\s*(?:\+\s*(\d+)\s*(?:laps?)?)?", text)
+    if m and int(m.group(1)):
+        return {"minutes": int(m.group(1)), "extra_laps": int(m.group(2) or 0)}
+    return None
 
 
 def watch_for_stop(stop_event):

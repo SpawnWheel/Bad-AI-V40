@@ -12,11 +12,32 @@ from tkinter import ttk
 from google import genai
 from google.genai import types
 
+import gemini_models
 import racefiles
 
-DEFAULT_MODEL = "gemini-4-hydrogen"
+DEFAULT_MODEL = gemini_models.DEFAULT_MODEL
 DEFAULT_THINKING = "HIGH"
-THINKING_LEVELS = ["XHIGH", "HIGH", "MEDIUM", "LOW", "NONE"]
+
+# The camera plan the prompts describe. Sent with the request, so the answer is always this JSON.
+SEQUENCE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "sequence": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "timecode": {"type": "string", "description": "HH:MM:SS"},
+                    "driver": {"type": "string"},
+                    "position": {"type": "integer"},
+                    "camera": {"type": "string"},
+                },
+                "required": ["timecode", "driver", "position", "camera"],
+            },
+        },
+    },
+    "required": ["sequence"],
+}
 
 
 def output_path(race_key, legacy_name):
@@ -52,20 +73,17 @@ def extract_json(text):
         return json.loads(text[start:end + 1])
 
 
-def supports_thinking_level(model_name):
-    return not model_name.lower().startswith(("gemini-1", "gemini-2"))
-
-
 def add_model_settings(parent, settings, on_change):
     """Model and thinking-level pickers, saved into the controller's settings dict."""
     row = ttk.Frame(parent); row.pack(fill=tk.X, pady=2)
     ttk.Label(row, text="Model:").pack(side=tk.LEFT, padx=2)
     model_var = tk.StringVar(value=settings.get("gemini_model", DEFAULT_MODEL))
     ttk.Combobox(row, textvariable=model_var, width=18,
-                 values=["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.8-pro"]).pack(side=tk.LEFT, padx=2)
+                 values=gemini_models.MODELS).pack(side=tk.LEFT, padx=2)
     ttk.Label(row, text="Thinking:").pack(side=tk.LEFT, padx=(6, 2))
     level_var = tk.StringVar(value=settings.get("gemini_thinking_level", DEFAULT_THINKING))
-    ttk.Combobox(row, textvariable=level_var, values=THINKING_LEVELS, state="readonly", width=8).pack(side=tk.LEFT, padx=2)
+    ttk.Combobox(row, textvariable=level_var, values=gemini_models.THINKING_LEVELS, state="readonly",
+                 width=9).pack(side=tk.LEFT, padx=2)
 
     def changed(*_):
         settings["gemini_model"] = model_var.get().strip() or DEFAULT_MODEL
@@ -109,9 +127,9 @@ class ThinkingWindow:
 
 def generate(root, api_key, prompt, model_name, thinking_level, max_output_tokens, on_done, on_error):
     """Runs the request in a background thread; on_done(answer_text) / on_error(exc) are called on the Tk thread."""
-    level = thinking_level.upper()
-    thinking = supports_thinking_level(model_name) and level != "NONE"
-    label = f"{model_name} | Thinking: {level if thinking else 'OFF'}"
+    level = gemini_models.thinking_level(model_name, thinking_level)
+    max_output_tokens = gemini_models.output_tokens(model_name, max_output_tokens)
+    label = f"{model_name} | Thinking: {level or 'model default'}"
     window = ThinkingWindow(root, f"Gemini Thinking - {label}")
     window.set_status(f"Generating with {label} ...")
     print(f"Using model: {label}, Max Output Tokens: {max_output_tokens:,}")
@@ -121,7 +139,9 @@ def generate(root, api_key, prompt, model_name, thinking_level, max_output_token
             client = genai.Client(api_key=api_key)
             config = types.GenerateContentConfig(
                 max_output_tokens=max_output_tokens,
-                thinking_config=types.ThinkingConfig(include_thoughts=True, thinking_level=level) if thinking else None,
+                thinking_config=types.ThinkingConfig(include_thoughts=True, thinking_level=level) if level else None,
+                response_mime_type="application/json",
+                response_json_schema=SEQUENCE_SCHEMA,
             )
             answer = []
             in_answer = False

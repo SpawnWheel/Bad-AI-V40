@@ -1,9 +1,15 @@
 {
     "global_settings": {
         "gemini_api_key": "YOUR_API_KEY_HERE",
-        "gemini_model": "gemini-4-hydrogen",
-        "gemini_max_output_tokens": 65536,
-        "gemini_thinking_level": "MEDIUM",
+        "gemini_model": "gemini-helium",
+        "gemini_max_output_tokens": 131072,
+        "thinking_levels": {
+            "events": "MEDIUM",
+            "spice": "HIGH",
+            "commentary": "MEDIUM",
+            "graphics_plan": "MEDIUM",
+            "details": "LOW"
+        },
         "videos_folder": "",
         "obs_host": "localhost",
         "obs_port": "",

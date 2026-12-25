@@ -3,6 +3,7 @@ Telemetry collector and snapshot generator for AMS2 and RaceRoom.
 Runs background polling loop, detects which sim is running and provides clean Python data representations.
 """
 
+import re
 import time
 import threading
 from collections import deque
@@ -27,6 +28,9 @@ from .r3e_converter import R3EConverter
 from .r3e_data import R3EData
 from .sim_detect import SIM_AMS2, SIM_R3E, SIM_DISPLAY_NAMES, normalize_sim, running_sims
 from utils.logging import logger
+
+# AMS2 adds this to AI drivers' names in online races ('Daniel Coutinho  (AI)'); their surname was read as '(AI)'
+AI_TAG_RE = re.compile(r"\s*\(AI\)\s*$", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -359,7 +363,7 @@ class TelemetryCollector:
         participants_list = []
         for i in range(min(raw.mNumParticipants, 64)):
             p = raw.mParticipantInfo[i]
-            p_name = dec(p.mName)
+            p_name = AI_TAG_RE.sub("", dec(p.mName))
             if p_name and p.mIsActive:
                 participants_list.append(ParticipantSnapshot(
                     name=p_name,

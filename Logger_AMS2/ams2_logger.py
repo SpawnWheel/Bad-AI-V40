@@ -895,8 +895,9 @@ class AMS2EventLogger:
             self.manual_timer_expired = True
             self.log("SESSION", "Manual race end triggered (F12). Waiting for P1 to cross the line.", sim_time=self.get_session_time())
 
-        # Checkered Flag Trigger
-        if not self.checkered_flag_shown and self.data.mSessionState == 5: # Race
+        # Checkered Flag Trigger. Only once the race is green: a race can load with "Finished" left over from
+        # qualifying, which at Gateway gave every car the flag at the end of lap 1
+        if not self.checkered_flag_shown and self.data.mSessionState == 5 and self.green_flag_fired: # Race
             if self.data.mRaceState == 3:
                 self.checkered_flag_shown = True
             elif self.data.mHighestFlagColour == 11:

@@ -103,6 +103,7 @@ def camera_group(camera):
         return "onboard"
     return None
 FALLBACK_CAMERA = "TV"
+COCKPIT_CAMERA = "Cockpit" # The view sim racers know: the one inside camera that may stay up for longer
 PILEUP_CAMERA = "Static"
 
 KEY_NAMES = {
@@ -174,10 +175,9 @@ def enforce_camera_rules(sequence):
             changes.append(f"{item.get('timecode')}: unknown camera '{camera}' -> {FALLBACK_CAMERA}")
             camera = FALLBACK_CAMERA
         if camera and previous and is_inside(previous) and is_inside(camera):
-            if driver == previous_driver:
-                # Same car: stay on the inside camera already showing rather than cutting out and back
-                changes.append(f"{item.get('timecode')}: {previous} -> {camera} is inside to inside -> stays on {previous}")
-                continue
+            if driver == previous_driver and camera == previous:
+                continue # The same shot again
+            # On the same car too: staying on the first one made one long inside shot out of two
             changes.append(f"{item.get('timecode')}: {previous} -> {camera} is inside to inside -> {FALLBACK_CAMERA}")
             camera = FALLBACK_CAMERA
         if camera and camera == previous and driver != previous_driver and camera in SAME_CAMERA_SWAP:
@@ -1257,15 +1257,12 @@ class RaceroomCameraController:
             extra_context += self._director_instructions(project_path)
 
         settings = self.data["settings"]
-        try:
-            max_tokens = int(os.environ.get("GEMINI_MAX_OUTPUT_TOKENS") or 65536)
-        except ValueError:
-            max_tokens = 65536
         model, level = settings["gemini_model"], settings["gemini_thinking_level"]
         self.status_msg.set(f"Generating with {model} (thinking {level})...")
         self.log_message(f"Gemini: {model}, thinking {level}")
         full_prompt = f"{prompt_text}{extra_context}\n\nRace Data:\n{data_content}"
-        camera_gemini.generate(self.root, api_key, full_prompt, model, level, max_tokens,
+        camera_gemini.generate(self.root, api_key, full_prompt, model, level,
+                               os.environ.get("GEMINI_MAX_OUTPUT_TOKENS"),
                                self._on_gemini_answer, self._on_gemini_error)
 
     def _director_instructions(self, project_path):
@@ -1317,9 +1314,20 @@ class RaceroomCameraController:
             json_data["sequence"], moved = incidents.protect_overtakes(json_data["sequence"], self.preloaded_input_file)
             for move in moved:
                 self.log_message(f"Overtake: {move}")
+            # Passes and side by sides are seen from outside, not from in the car
+            json_data["sequence"], opened = incidents.show_fights_outside(
+                json_data["sequence"], self.preloaded_input_file, is_inside, FALLBACK_CAMERA)
+            for change in opened:
+                self.log_message(f"Fight: {change}")
             json_data["sequence"], changes = enforce_camera_rules(json_data["sequence"])
             for change in changes:
                 self.log_message(f"Camera rule: {change}")
+            # The inside cameras other than Cockpit don't stay up too long
+            json_data["sequence"], varied = incidents.vary_long_shots(
+                json_data["sequence"], self.preloaded_input_file,
+                [c for c in CAMERAS if is_inside(c) and c != COCKPIT_CAMERA], FALLBACK_CAMERA)
+            for change in varied:
+                self.log_message(f"Long shot: {change}")
 
             output_filename = camera_gemini.output_path(
                 "camera_sequence", f"camera_sequence_raceroom_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json")

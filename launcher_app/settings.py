@@ -5,12 +5,20 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+import gemini_models
 from . import theme as t
 
 ENGINEER_DIR = os.path.join(t.racefiles.APP_DIR, "RaceEngineer")
 ENGINEER_LAUNCHER_SETTINGS = os.path.join(ENGINEER_DIR, "config.launcher.json")
 
-# (card title, [(config path, label, kind, choices)]) -- kind: entry | choice | persona | bool | int | float
+# The camera director's own settings files: its window has the same thinking level picker, so both change one value
+CAMERA_CONFIGS = {
+    "AMS2": os.path.join(t.racefiles.APP_DIR, "CameraController_AMS2", "config_ams2.json"),
+    "RaceRoom": os.path.join(t.racefiles.APP_DIR, "CameraController_Raceroom", "config_raceroom.json"),
+}
+CAMERA_THINKING = "HIGH"  # what the camera director uses until one is chosen
+
+# (card title, [(config path, label, kind, choices)]) -- kind: entry | choice | model | persona | bool | int | float
 ENGINEER_SETTINGS = [
     ("Race engineer", [
         (("engineer", "persona"), "Persona", "persona", None),
@@ -21,9 +29,11 @@ ENGINEER_SETTINGS = [
         (("engineer", "radio_effect"), "Radio effect", "bool", None),
     ]),
     ("Race engineer - Gemini", [
-        (("gemini", "thinking_model"), "Model", "entry", None),
-        (("gemini", "thinking_level"), "Thinking level", "choice", ["LOW", "MEDIUM", "HIGH", "XHIGH"]),
+        (("gemini", "thinking_model"), "Model", "model", gemini_models.MODELS),
+        (("gemini", "thinking_level"), "Thinking level", "choice", gemini_models.THINKING_LEVELS),
         (("gemini", "fast_model"), "Fast model (routine calls, blank = Model)", "entry", None),
+        (("gemini", "fast_thinking_level"), "Thinking level for routine calls", "choice",
+         gemini_models.THINKING_LEVELS),
         (("gemini", "fallback_model"), "Fallback model (blank = none)", "entry", None),
         (("tts", "model"), "Voice model", "entry", None),
         (("streaming", "enabled"), "Stream replies (starts talking sooner)", "bool", None),
@@ -67,6 +77,14 @@ def read_engineer_config():
     return base, overrides
 
 
+def read_camera_config(sim):
+    """The camera director's settings file for a sim; {} before it has one."""
+    if not os.path.exists(CAMERA_CONFIGS[sim]):
+        return {}
+    with open(CAMERA_CONFIGS[sim], "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
 def config_value(config, path):
     for key in path:
         if not isinstance(config, dict) or key not in config:
@@ -88,12 +106,13 @@ class SettingsScreen(tk.Frame):
         b.create_text(36, 60, text="Settings", fill=t.TEXT, font=(t.FONT, 26, "bold"), anchor="w")
         save_win = b.create_window(0, 60, anchor="e", window=t.button(b, "Save settings", self.save, kind="primary"))
 
-        scroll = t.ScrollFrame(self)
+        self.scroll = scroll = t.ScrollFrame(self)
         scroll.pack(fill="both", expand=True, padx=(36, 20), pady=(0, 16))
         self.body = tk.Frame(scroll.inner, bg=t.BG)
         self.body.pack(fill="both", expand=True, padx=(0, 16))
 
         self._ai_card()
+        self._thinking_card()
         self._folders_card()
         self._obs_card()
         self._engineer_cards()
@@ -120,8 +139,11 @@ class SettingsScreen(tk.Frame):
                            highlightthickness=0).grid(row=row + 1, column=col, sticky="w", pady=(0, 12), padx=padx)
             return
         t.label(card, label, size=9, colour=t.MUTED).grid(row=row, column=col, sticky="w", pady=(12, 4), padx=padx)
-        if kind == "choice":
-            w = ttk.Combobox(card, textvariable=var, values=choices, state="readonly", width=width - 4)
+        if kind in ("choice", "model"):  # a model not on the list can be typed in
+            w = ttk.Combobox(card, textvariable=var, values=choices, width=width - 4,
+                             state="readonly" if kind == "choice" else "normal")
+            # The wheel over a dropdown scrolls the page; by default it would change the value
+            w.bind("<MouseWheel>", lambda e: (self.scroll._wheel(e), "break")[1])
         else:
             w = tk.Entry(card, textvariable=var, bg=t.INPUT, fg=t.TEXT, width=width, font=(t.FONT, 10), relief="flat",
                          bd=0, insertbackground=t.TEXT, highlightthickness=1, highlightbackground=t.BORDER,
@@ -133,14 +155,33 @@ class SettingsScreen(tk.Frame):
         c = self._card("Gemini (AI)", "Used by the race engineer and every AI step of the replay. Get a key from "
                                       "Google AI Studio.")
         self.vars["gemini_api_key"] = tk.StringVar(value=s.get("gemini_api_key", ""))
-        self.vars["gemini_model"] = tk.StringVar(value=s.get("gemini_model", "gemini-4-hydrogen"))
-        self.vars["gemini_max_output_tokens"] = tk.StringVar(value=str(s.get("gemini_max_output_tokens", 65536)))
-        self.vars["gemini_thinking_level"] = tk.StringVar(value=s.get("gemini_thinking_level", "MEDIUM"))
+        self.vars["gemini_model"] = tk.StringVar(value=s.get("gemini_model", gemini_models.DEFAULT_MODEL))
+        self.vars["gemini_max_output_tokens"] = tk.StringVar(value=str(
+            s.get("gemini_max_output_tokens", gemini_models.DEFAULT_OUTPUT_TOKENS)))
         self._field(c, 2, 0, "API key", self.vars["gemini_api_key"], width=50, show="•")
-        self._field(c, 2, 1, "Model for the replay steps", self.vars["gemini_model"])
-        self._field(c, 4, 0, "Max output tokens", self.vars["gemini_max_output_tokens"], width=14)
-        self._field(c, 4, 1, "Thinking level", self.vars["gemini_thinking_level"], "choice",
-                    ["XHIGH", "HIGH", "MEDIUM", "LOW", "NONE"], width=18)
+        self._field(c, 2, 1, "Model for the replay steps", self.vars["gemini_model"], "model",
+                    gemini_models.MODELS)
+        self._field(c, 4, 0, "Max output tokens (thinking and answer)", self.vars["gemini_max_output_tokens"], width=14)
+
+    def _thinking_card(self):
+        c = self._card("Thinking level for each step", "How long Gemini thinks before it answers. Higher can give better "
+                                                       "results, but takes longer and costs more. The race engineer has "
+                                                       "its own levels further down.")
+        self.thinking_vars = {}
+        self.camera_vars = {}  # sim -> (var, the level in its file)
+        for sim in CAMERA_CONFIGS:
+            try:
+                level = config_value(read_camera_config(sim), ("settings", "gemini_thinking_level")) or CAMERA_THINKING
+            except (OSError, ValueError) as e:
+                self.app.toast(f"Could not read the camera director's settings: {e}")
+                continue
+            self.camera_vars[sim] = (tk.StringVar(value=level), level)
+        for step in gemini_models.STEP_THINKING:
+            self.thinking_vars[step] = tk.StringVar(value=gemini_models.step_thinking(self.app.settings, step))
+        fields = [(f"Camera Director - {t.SIM_NAMES[sim]}", var) for sim, (var, _) in self.camera_vars.items()]
+        fields += [(gemini_models.STEP_THINKING[step][1], var) for step, var in self.thinking_vars.items()]
+        for i, (label, var) in enumerate(fields):
+            self._field(c, 2 + (i // 2) * 2, i % 2, label, var, "choice", gemini_models.THINKING_LEVELS, width=18)
 
     def _folders_card(self):
         c = self._card("Replay recordings", "The folder your screen recorder (OBS or similar) saves to. The newest "
@@ -206,9 +247,9 @@ class SettingsScreen(tk.Frame):
                 if value is None:
                     value = config_value(base, path)
                 var = tk.BooleanVar(value=bool(value)) if kind == "bool" else tk.StringVar(value="" if value is None else str(value))
-                field_kind = "choice" if kind in ("choice", "persona") else ("bool" if kind == "bool" else "entry")
+                field_kind = "choice" if kind == "persona" else (kind if kind in ("choice", "model", "bool") else "entry")
                 self._field(c, row, col, label, var, field_kind, personas if kind == "persona" else choices,
-                            width=34 if kind in ("entry", "choice", "persona") else 12)
+                            width=34 if kind in ("entry", "choice", "model", "persona") else 12)
                 self.engineer_vars[path] = (var, kind, label)
         t.label(self.body, "Saved on top of RaceEngineer\\config.yaml. Personas, voices and every other option are "
                            "edited in config.yaml.", size=9, colour=t.DIM).pack(anchor="w", pady=(0, 14))
@@ -216,13 +257,15 @@ class SettingsScreen(tk.Frame):
     def _tools_card(self):
         c = self._card("Tools", "Map the corner names of a track by driving a lap, so the race log and commentary "
                                 "can say where things happened. The Race Visualizer turns a recorded race into a "
-                                "90-second video of the whole race.")
+                                "90-second video of the whole race. The Car Tester records everything AMS2 says "
+                                "about a new car while you drive it, as a report to give Claude.")
         row = tk.Frame(c, bg=t.CARD)
         row.grid(row=2, column=0, columnspan=2, sticky="w", pady=(12, 0))
         for sim in ("AMS2", "RaceRoom"):
             t.button(row, f"Corner Mapper - {t.SIM_NAMES[sim]}", lambda s=sim: self.app.launch_corner_mapper(s),
                      size=9).pack(side="left", padx=(0, 8))
         t.button(row, "Race Visualizer", self.app.launch_race_visualizer, size=9).pack(side="left", padx=(0, 8))
+        t.button(row, "Car Tester - AMS2", self.app.launch_car_tester, size=9).pack(side="left", padx=(0, 8))
 
     # ------------------------------------------------------------------ saving
 
@@ -241,16 +284,34 @@ class SettingsScreen(tk.Frame):
         s["gemini_api_key"] = self.vars["gemini_api_key"].get().strip()
         s["gemini_model"] = self.vars["gemini_model"].get().strip()
         s["gemini_max_output_tokens"] = tokens
-        s["gemini_thinking_level"] = self.vars["gemini_thinking_level"].get()
+        s["thinking_levels"] = {step: var.get() for step, var in self.thinking_vars.items()}
+        s.pop("gemini_thinking_level", None)  # the one level for every step, from before each had its own
         s["videos_folder"] = self.vars["videos_folder"].get().strip()
         s["obs_host"] = self.vars["obs_host"].get().strip() or "localhost"
         s["obs_port"] = obs_port
         s["obs_password"] = self.vars["obs_password"].get()
-        if not self.save_engineer():
+        if not self.save_engineer() or not self.save_camera_thinking():
             return False
         self.app.save_settings()
         if not quiet:
             self.app.toast("Settings saved.")
+        return True
+
+    def save_camera_thinking(self):
+        """Writes a changed thinking level to the camera director's own settings, leaving the rest of them alone."""
+        for sim, (var, saved) in self.camera_vars.items():
+            level = var.get()
+            if level == saved:
+                continue
+            try:
+                config = read_camera_config(sim)
+                config.setdefault("settings", {})["gemini_thinking_level"] = level
+                with open(CAMERA_CONFIGS[sim], "w", encoding="utf-8") as f:
+                    json.dump(config, f, indent=4)
+            except (OSError, ValueError) as e:
+                messagebox.showerror("Settings", f"Failed to save the camera director's thinking level:\n{e}", parent=self)
+                return False
+            self.camera_vars[sim] = (var, level)
         return True
 
     def save_engineer(self):

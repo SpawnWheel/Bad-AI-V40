@@ -423,7 +423,7 @@ CLIPS_JS = """
             document.getElementById('tts-redo-card').disabled = !next;
             if (next) {
                 card.classList.remove('tts-waiting');
-                document.getElementById('tts-card-title').textContent = next.timecode + ' · ' + next.speaker;
+                document.getElementById('tts-card-title').textContent = next.timecode + ' · ' + next.speaker + (next.mood ? ' · 🔥 ' + next.mood : '');
                 document.getElementById('tts-card-meta').textContent = ' · line ' + next.line
                     + (next.takes > 1 ? ' · 🔁 take ' + next.takes : '') + (next.status === 'failed' ? ' · ❌ redo failed, old take' : '');
                 document.getElementById('tts-card-text').textContent = next.text;
@@ -463,7 +463,7 @@ CLIPS_JS = """
             const state = stateOf(c);
             row.querySelector('.tts-chip').textContent = label[state] || '';
             row.querySelector('.tts-chip').dataset.state = state;
-            row.querySelector('b').textContent = c.timecode + ' · ' + c.speaker;
+            row.querySelector('b').textContent = c.timecode + ' · ' + c.speaker + (c.mood ? ' · 🔥 ' + c.mood : '');
             row.querySelector('.tts-meta').textContent = ' · line ' + c.line + (c.takes > 1 ? ' · take ' + c.takes : '');
             row.querySelector('.tts-text').textContent = c.text;
             const a = row.querySelector('audio');
@@ -561,7 +561,11 @@ def refresh_speakers(file_path):
         base = path.rsplit('.', 1)[0]
         quality = "✅ with transcript" if os.path.exists(base + ".txt") else "⚠️ no transcript (standard quality)"
         style = " · 🎭 style note" if os.path.exists(base + ".style.txt") else ""
-        return f"- **{s}** → `{rel}` · {how} · {quality}{style}"
+        excited = ""
+        if os.path.exists(voice_lookup.excited_clip(path)):
+            excited = " · 🔥 excited voice" + ("" if os.path.exists(voice_lookup.excited_clip(path)[:-4] + ".txt")
+                                              else " (no transcript)")
+        return f"- **{s}** → `{rel}` · {how} · {quality}{style}{excited}"
 
     status_lines = [f"### Detected Speakers ({len(speakers)}):"] + [line(s) for s in commentators]
     if radio:
@@ -623,7 +627,8 @@ def write_style(wav_name, style):
     elif os.path.exists(style_path):
         os.remove(style_path)
 
-def upload_voice(wav_file, txt_file=None, direct_text="", style=""):
+def upload_voice(wav_file, txt_file=None, direct_text="", style="", excited_of=None):
+    """Adds a voice to the library; with excited_of (a library voice) the clip becomes that voice's excited one."""
     wav_path = file_path_of(wav_file)
     if wav_path is None:
         return "Please select a WAV file.", gr.skip()
@@ -633,6 +638,10 @@ def upload_voice(wav_file, txt_file=None, direct_text="", style=""):
 
     # Save WAV into the library
     wav_name = os.path.basename(wav_path)
+    if excited_of:
+        if not os.path.exists(os.path.join(VOICES_DIR, excited_of)):
+            return f"There is no voice {excited_of} in the library.", gr.skip()
+        wav_name = voice_lookup.excited_clip(excited_of)
     wav_dest = os.path.join(VOICES_DIR, wav_name)
     shutil.copy(wav_path, wav_dest)
 
@@ -690,6 +699,9 @@ def save_voice_transcript(voice_filename, text, style):
 
 def list_voices_dropdown():
     return [v["rel"] for v in voice_lookup.list_voices(VOICES_DIR)]
+
+def normal_voices_dropdown():
+    return [v for v in list_voices_dropdown() if not voice_lookup.is_excited_clip(v)]
 
 STYLE_HINT = ("Optional. Tells the model how to deliver the line, e.g. \"Speak English with a strong Spanish accent.\" "
               "Works best with Fast Mode off; leave blank to rely on the reference audio alone.")
@@ -790,12 +802,17 @@ with gr.Blocks(title="Faster Qwen3 TTS - Race Commentary", css=CLIPS_CSS) as dem
                     gr.Markdown("**Transcript (Optional)**")
                     new_txt_input = gr.Textbox(label="Type Transcript Here", placeholder="Paste the text from the audio clip...", lines=5)
                     new_txt_file = gr.File(label="OR Upload Transcript File", file_types=[".txt"])
+                    new_excited_of = gr.Dropdown(
+                        label="Excited voice of (optional)", choices=normal_voices_dropdown(), value=None,
+                        info="Pick a voice to make this clip its excited one, used for the lines the script marks "
+                             "{excited}. Leave empty for a normal voice.")
                     new_style = gr.Textbox(label="Style / Accent (optional)", info=STYLE_HINT, lines=2)
                     upload_btn = gr.Button("📤 Upload to Library", variant="primary")
                 with gr.Column():
                     upload_status = gr.Textbox(label="Upload Status", interactive=False)
 
-            upload_btn.click(upload_voice, inputs=[new_wav, new_txt_file, new_txt_input, new_style], outputs=[upload_status, voice_select])
+            upload_btn.click(upload_voice, inputs=[new_wav, new_txt_file, new_txt_input, new_style, new_excited_of], outputs=[upload_status, voice_select]
+                             ).then(lambda: gr.update(choices=normal_voices_dropdown(), value=None), outputs=[new_excited_of])
 
         with gr.Tab("Speaker Mappings", id="mappings"):
             gr.Markdown("Edit the manual mappings between name tags and WAV files.")
