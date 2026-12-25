@@ -5,6 +5,7 @@ Both are drawn straight on the darkened background photo.
 import os
 import time
 import tkinter as tk
+from tkinter import messagebox
 
 import racefiles
 from . import theme as t
@@ -95,6 +96,8 @@ class HomeScreen(tk.Frame):
                                     size=12, bold=True)
         self.items["voices"] = c.link(0, 0, "Design driver and engineer voices in the Voice studio  →",
                                       self.app.launch_voice_studio, size=10)
+        self.items["replay"] = c.link(0, 0, "AMS2 replay with a stuck leaderboard? Use the replay recorder  →",
+                                      self._ask_replay, size=10)
         self.items["map_hint"] = c.create_text(0, 0, text="New track? Map its corners and straights before you race:",
                                                fill=t.WARNING, font=(t.FONT, 10), anchor="w")
         self.items["map_links"] = [c.link(0, 0, f"Corner Mapper - {t.SIM_NAMES[sim]}",
@@ -108,6 +111,48 @@ class HomeScreen(tk.Frame):
     def _start(self, sim):
         self._save_brief()  # a logo click does not take focus from the box, so save what was typed
         self.app.start_session(sim)
+
+    def _ask_replay(self):
+        """Asks for the race length, which a broken AMS2 replay does not share, then starts its recorder."""
+        win = tk.Toplevel(self, bg=t.CARD, padx=24, pady=20)
+        win.title("AMS2 replay recorder")
+        win.transient(self.winfo_toplevel())
+        win.resizable(False, False)
+        t.label(win, "Record an AMS2 replay with a stuck leaderboard", size=13, weight="bold").pack(anchor="w")
+        t.label(win, "Works out positions, gaps and the race clock from where the cars are on track. Use it when the "
+                     "replay's own leaderboard doesn't move. Start it first, then play the replay from the beginning.",
+                size=10, colour=t.MUTED, wraplength=460).pack(anchor="w", pady=(4, 14))
+        t.label(win, "Race length", size=10, weight="bold").pack(anchor="w")
+        entry = tk.Entry(win, bg=t.INPUT, fg=t.TEXT, relief="flat", font=(t.FONT, 11), insertbackground=t.TEXT,
+                         highlightthickness=1, highlightbackground=t.BORDER, highlightcolor=t.ACCENT)
+        entry.insert(0, self.app.settings.get("replay_race_length", ""))
+        entry.pack(fill="x", pady=(4, 4), ipady=4)
+        t.label(win, "15 = 15 minutes   ·   15+1 = 15 minutes plus a lap   ·   12 laps\nLeft blank, there is no time "
+                     "remaining and the finish may be missed.", size=9, colour=t.DIM).pack(anchor="w")
+
+        def start(_=None):
+            text = entry.get().strip()
+            if racefiles.parse_race_length(text) is None:
+                messagebox.showwarning("Race length", "Type the race length like 15, 15+1 or 12 laps, or leave it "
+                                                      "blank.", parent=win)
+                return
+            self.app.settings["replay_race_length"] = text
+            self.app.save_settings()
+            win.destroy()
+            self.app.start_session("AMS2", replay_length=text)
+
+        row = tk.Frame(win, bg=t.CARD)
+        row.pack(fill="x", pady=(18, 0))
+        t.button(row, "Start recording", start, kind="primary").pack(side="right")
+        t.button(row, "Cancel", win.destroy).pack(side="right", padx=(0, 8))
+        entry.bind("<Return>", start)
+        win.bind("<Escape>", lambda e: win.destroy())
+        win.update_idletasks()
+        top = self.winfo_toplevel()
+        win.geometry(f"+{top.winfo_rootx() + (top.winfo_width() - win.winfo_reqwidth()) // 2}"
+                     f"+{top.winfo_rooty() + (top.winfo_height() - win.winfo_reqheight()) // 2}")
+        win.grab_set()
+        entry.focus_set()
 
     def flush_notes(self):
         """Saves the pre-race brief before this screen is left or rebuilt."""
@@ -174,7 +219,7 @@ class HomeScreen(tk.Frame):
 
     def _layout_pick(self, w, h):
         c = self.canvas
-        cx, cy = w / 2, max(min(h * 0.47, h - 436), 310)
+        cx, cy = w / 2, max(min(h * 0.47, h - 462), 310)
         if "warn" in self.items:
             c.coords(self.items["warn"], cx - 50, cy - 290)
             c.coords(self.items["warn_link"], cx + 290, cy - 290)
@@ -196,6 +241,7 @@ class HomeScreen(tk.Frame):
         c.coords(self.items["count"], cx, cy + 362)
         c.coords(self.items["link"], cx, cy + 388)
         c.coords(self.items["voices"], cx, cy + 414)
+        c.coords(self.items["replay"], cx, cy + 440)
         # The Corner Mapper reminder: hint text, then a link per sim, centred as one line
         parts = [self.items["map_hint"]] + self.items["map_links"]
         widths = []
@@ -344,7 +390,9 @@ class HomeScreen(tk.Frame):
                                     "  ·  it is saved when the race ends.")
         else:
             t.pill(self.pill_holder, "WAITING", t.MUTED, t.NEUTRAL_SOFT).pack(side="left")
-            if s["sim"] == "AMS2":
+            if s.get("broken_replay"):
+                how = "Play the race replay back from the start."
+            elif s["sim"] == "AMS2":
                 how = "Join a race, or play back a race replay from the start."
             else:
                 how = "Join a race (RaceRoom replays share no driver data, so record RaceRoom races live)."

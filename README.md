@@ -149,6 +149,14 @@ To make a new race from an **AMS2 replay**:
 
 AMS2 doesn't say when a race has finished during a replay, so the recorder works the finish out itself when you stop: the winner is the first car to complete the last lap, and every other car finishes the next time it crosses the line. The **Activity** panel then shows *Race end worked out from the replay* with the winner. Let the replay run to its end (or at least until the cars you care about have crossed the line) before you stop. If you stop while the cars are still racing, no finish is written. Pressing **F12** on the last lap still works and takes priority if you'd rather mark the finish yourself.
 
+**If the replay's leaderboard is stuck** (nobody changes position and every gap stays at 0), the normal recorder has nothing to go on. AMS2 sometimes plays a replay this way. Use the replay recorder instead:
+
+1. On the start screen, click **AMS2 replay with a stuck leaderboard? Use the replay recorder**.
+2. Type the race length: `15` for 15 minutes, `15+1` for 15 minutes plus a lap, or `12 laps`. It gives the graphics the time remaining and the recorder the finish. If you leave it blank there is no time remaining, and the finish is worked out from the cars as above. That fails when the replay ends within seconds of the last cars finishing, so press **F12** on the last lap to be sure.
+3. Click **Start recording**, then play the replay from the beginning, so the starting grid is recorded.
+
+It works out the positions, gaps and race clock from where the cars are on track, and saves the same race files as the normal recorder. You can pause, fast-forward or rewind: after a rewind it waits until the replay is back where it was. Jumping ahead leaves a hole in the race log.
+
 RaceRoom doesn't share driver data during replays, so RaceRoom races have to be recorded live.
 
 ## Making a replay

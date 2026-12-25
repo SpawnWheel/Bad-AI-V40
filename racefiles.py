@@ -666,6 +666,21 @@ class RaceRecording:
         return folder
 
 
+def parse_race_length(text):
+    """A race length as typed: "15" or "15 min" is minutes, "15+1" adds laps after the time, "12 laps" is laps.
+    Returns {"minutes", "extra_laps"} or {"laps"}, {} for a blank text, None when it can't be read."""
+    text = text.strip().lower()
+    if not text:
+        return {}
+    m = re.fullmatch(r"(\d+)\s*laps?", text)
+    if m and int(m.group(1)):
+        return {"laps": int(m.group(1))}
+    m = re.fullmatch(r"(\d+)\s*(?:m|mins?|minutes?)?\s*(?:\+\s*(\d+)\s*(?:laps?)?)?", text)
+    if m and int(m.group(1)):
+        return {"minutes": int(m.group(1)), "extra_laps": int(m.group(2) or 0)}
+    return None
+
+
 def watch_for_stop(stop_event):
     """When the launcher runs a logger, it asks it to stop by writing 'stop' (or closing stdin)."""
     if not os.environ.get("BADAI_MANAGED"):

@@ -24,6 +24,7 @@ APP_DIR = racefiles.APP_DIR
 CONFIG_FILE = os.path.join(APP_DIR, "launcher_config.json")
 ERROR_LOG = os.path.join(APP_DIR, "launcher_errors.log")
 
+AMS2_REPLAY_LOGGER = "Logger_AMS2/ams2_replay_logger.py"  # for AMS2 replays with a broken leaderboard
 LOGGERS = {"AMS2": "Logger_AMS2/ams2_logger.py", "RaceRoom": "Logger_Raceroom/raceroom_logger.py"}
 RACE_VISUALIZER = "RaceVisualizer/visualizer_app.py"
 CAR_TESTER = "CarTester/car_tester_app.py"
@@ -225,13 +226,16 @@ class App:
 
     # ------------------------------------------------------------------ live session
 
-    def start_session(self, sim):
+    def start_session(self, sim, replay_length=None):
+        """replay_length starts only the recorder for AMS2 replays with a broken leaderboard: the race length as
+        typed ("15+1"), or "" when it isn't known."""
         if self.session:
             self.show("home")
             return
+        broken_replay = replay_length is not None
         # The start screen's switches can leave either one off: recorder only (e.g. to log a race replay)
         # or engineer only (no replays wanted)
-        start_engineer = self.settings.get("start_engineer", True)
+        start_engineer = self.settings.get("start_engineer", True) and not broken_replay
         start_recorder = self.settings.get("start_recorder", True) or not start_engineer
         engineer_off = None if start_engineer else "Off - recorder only"
         if start_engineer and not self.settings.get("gemini_api_key"):
@@ -254,11 +258,14 @@ class App:
             engineer = self.pm.start("Race engineer", [python_exe(), "main.py"], cwd=ENGINEER_DIR, env=env,
                                      kind="engineer", graceful=True)
         if start_recorder:
-            script = os.path.join(APP_DIR, LOGGERS[sim])
-            logger = self.pm.start(f"{sim} race recorder", [python_exe(), script], cwd=os.path.dirname(script),
+            script = os.path.join(APP_DIR, AMS2_REPLAY_LOGGER if broken_replay else LOGGERS[sim])
+            logger = self.pm.start("AMS2 replay recorder" if broken_replay else f"{sim} race recorder",
+                                   [python_exe(), script], cwd=os.path.dirname(script),
+                                   env={"BADAI_RACE_LENGTH": replay_length} if broken_replay else None,
                                    kind="logger", graceful=True)
             logger.on_status.append(self._on_logger_status)
         self.session = dict(sim=sim, engineer=engineer, logger=logger, state="waiting_sim", notes=[],
+                            broken_replay=broken_replay,
                             started=time.time(), engineer_off=engineer_off,
                             logger_off=None if start_recorder else "Off - engineer only, races are not saved")
         for proc in (engineer, logger):
