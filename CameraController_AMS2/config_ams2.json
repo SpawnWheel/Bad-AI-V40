@@ -23,7 +23,7 @@
         "Cockpit": true,
         "Roof": true,
         "Bonnet": true,
-        "Bumper": true,
+        "Bumper": false,
         "Onboard": true
     }
 }

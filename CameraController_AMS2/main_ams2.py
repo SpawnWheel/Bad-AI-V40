@@ -62,6 +62,7 @@ DEFAULT_CAMERA_KEYS = {"Cockpit": "1", "Roof": "3", "Bonnet": "4", "Bumper": "5"
                        "Trackside": "7", "All": "8"}
 FALLBACK_CAMERA = "Trackside"
 ONBOARD_CAMERA = "Onboard"
+COCKPIT_CAMERA = "Cockpit" # The view sim racers know: the one inside camera that may stay up for longer
 ONBOARD_MAX_HOLD = 15 # Seconds: Onboard keeps moving between views, so it never stays up longer
 START_TRACKSIDE = 60 # Seconds from the first shot that stay on Trackside: the opening laps are all TV
 
@@ -716,10 +717,10 @@ class AMS2CameraController:
                                                                       self._crash_windows(), fights)
             for change in changes:
                 self.log_message(f"Camera rule: {change}")
-            # No camera stays up too long
+            # The inside cameras other than Cockpit don't stay up too long
             json_data["sequence"], varied = incidents.vary_long_shots(
-                json_data["sequence"], self.preloaded_input_file, is_inside,
-                [c for c in self.enabled_cameras() if is_inside(c)], FALLBACK_CAMERA, opening=START_TRACKSIDE)
+                json_data["sequence"], self.preloaded_input_file,
+                [c for c in CAMERAS if is_inside(c) and c != COCKPIT_CAMERA], FALLBACK_CAMERA)
             for change in varied:
                 self.log_message(f"Long shot: {change}")
 

@@ -103,6 +103,7 @@ def camera_group(camera):
         return "onboard"
     return None
 FALLBACK_CAMERA = "TV"
+COCKPIT_CAMERA = "Cockpit" # The view sim racers know: the one inside camera that may stay up for longer
 PILEUP_CAMERA = "Static"
 
 KEY_NAMES = {
@@ -1321,10 +1322,10 @@ class RaceroomCameraController:
             json_data["sequence"], changes = enforce_camera_rules(json_data["sequence"])
             for change in changes:
                 self.log_message(f"Camera rule: {change}")
-            # No camera stays up too long
+            # The inside cameras other than Cockpit don't stay up too long
             json_data["sequence"], varied = incidents.vary_long_shots(
-                json_data["sequence"], self.preloaded_input_file, is_inside,
-                [c for c in self.enabled_cameras() if is_inside(c)], FALLBACK_CAMERA)
+                json_data["sequence"], self.preloaded_input_file,
+                [c for c in CAMERAS if is_inside(c) and c != COCKPIT_CAMERA], FALLBACK_CAMERA)
             for change in varied:
                 self.log_message(f"Long shot: {change}")
 
